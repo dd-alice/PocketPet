@@ -44,3 +44,14 @@ jobs:
           . /opt/esp/idf/export.sh
           idf.py build
         working-directory: firmware
+      - name: Pack the firmware for the panel
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          tools/release.sh
+      - name: Keep firmware.js for download
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-js
+          path: docs/firmware/firmware.js
+          if-no-files-found: error
