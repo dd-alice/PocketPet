@@ -22,10 +22,10 @@ def run(events, secs=1.5, name="x", mode=("--test-mode",)):  # every app on and 
     return img, status
 
 def pupils(img):
-    """centroid of the purple pupil pixels (#8C0286, ui/pip.c), which is where Pip is looking"""
+    """centroid of the emerald pupil pixels (#059669, ui/pip.c), which is where Pip is looking"""
     def g(x, y):
         r, gr, b = img.rgb.getpixel((x, y))
-        return 120 < r < 160 and gr < 25 and 115 < b < 150
+        return r < 30 and 130 < gr < 170 and 85 < b < 130
     # solid patches only: stray antialiased pixels do not count
     inside = lambda x, y: (x - 233) ** 2 + (y - 233) ** 2 < 225 ** 2  # the glass, without the bezel
     pts = [(x, y) for y in range(3, 463, 2) for x in range(3, 463, 2) if inside(x, y) and all(g(x + dx, y + dy) for dx, dy in
@@ -340,6 +340,17 @@ full = sum(1 for y in range(24, 58) for x in range(160, 310) if img.getpixel((x,
 img, _ = run("0.1:H1 0.15:J7 0.2:P", 0.9, mode=())
 low = sum(1 for y in range(24, 58) for x in range(160, 310) if img.getpixel((x, y)) > 150)
 ok &= check("menu: the battery icon and percent at the top, following the level", full > 100 and low > 40 and full != low, (full, low))
+
+# the cat face: a pink nose under the eyes, emerald slit pupils taller than wide
+img, _ = run("0:nneutral 0.1:d233,260", 1.8, "cat")
+def pink(x, y):
+    r, g, b = img.rgb.getpixel((x, y))
+    return r > 180 and g < 20 and 85 < b < 110
+nose = sum(pink(x, y) for x in range(215, 252, 2) for y in range(250, 420, 2))
+green = [(x, y) for y in range(60, 400) for x in range(30, 233) if (lambda c: c[0] < 30 and 130 < c[1] < 170 and 85 < c[2] < 130)(img.rgb.getpixel((x, y)))]
+size = (max(p[0] for p in green) - min(p[0] for p in green), max(p[1] for p in green) - min(p[1] for p in green)) if green else (0, 0)
+ok &= check("cat face: a nose between and under the eyes", nose > 120, nose)
+ok &= check("cat face: the pupil is a narrow upright slit", size[1] > 1.7 * size[0] > 0, size)
 
 # Диагностика: the terminal layouts drive the same apps through the buttons the hints promise
 _, st = run("0.1:H3 0.2:P 0.5:d233,300 0.55:m233,260 0.6:m233,244 0.9:u 1.5:P", 1.9)

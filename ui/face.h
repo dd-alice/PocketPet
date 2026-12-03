@@ -21,6 +21,7 @@ typedef struct {
     float spiral;            /* hypnotic spiral pupil, 0..1 */
     float veins;             /* red veins on the white, 0..1 */
     float wet;               /* tears welling up on the lower lid, 0..1 */
+    float slit;              /* pupil morph into a cat's: pointed top and bottom (needs ph > pw), 0..1 */
 } eye_t;
 
 typedef struct { int x1, y1, x2, y2; } face_rect_t; /* inclusive; empty when x2 < x1 */
@@ -29,7 +30,7 @@ typedef struct {
     eye_t eye[2];
     uint16_t color, pupil_color, heart_color; /* RGB565 */
     float shading;               /* strength of the soft shadow crescent on the lower right, 0 = flat */
-    float blush;                 /* pink cheeks under the eyes, 0..1 */
+    float blush;                 /* bright cheeks under the eyes, 0..1 */
     uint16_t blush_color, vein_color, water_color;
     uint8_t swapped;             /* buf holds byte-swapped RGB565 (the panel's order); colours above stay plain */
     face_rect_t drawn[4];        /* render state: boxes painted last frame (eyes, cheeks) */
