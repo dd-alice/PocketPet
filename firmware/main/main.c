@@ -123,9 +123,10 @@ static void profile_save(void)
 static void settings_load(void)
 {
     nvs_handle_t h;
+    bool migrate = false;
     if (nvs_open("keypet", NVS_READONLY, &h) == ESP_OK) {
         int16_t power;
-        uint8_t feat, b, eco;
+        uint8_t feat, b, eco, cfgv = 0;
         uint32_t appvis;
         size_t n = sizeof profile;
         if (nvs_get_i16(h, "power", &power) == ESP_OK) pip_power(power);
@@ -135,7 +136,22 @@ static void settings_load(void)
         if (nvs_get_u8(h, "bright", &b) == ESP_OK) bright = b < 10 ? 10 : b > 100 ? 100 : b;
         if (nvs_get_u8(h, "eco", &eco) == ESP_OK) pip_eco(eco);
         if (nvs_get_blob(h, "profile", &profile, &n) != ESP_OK || n != sizeof profile) n = 0; /* a size of its own: the defaults stay */
+        if (nvs_get_u8(h, "cfgv", &cfgv) != ESP_OK || cfgv < 1) migrate = true;
         nvs_close(h);
+    }
+    if (migrate) {
+        pip_feature(PIP_F_SHAKE, true);
+        pip_feature(PIP_F_BLOW, false);
+        pip_feature(PIP_F_FACEDOWN, true);
+        pip_feature(PIP_F_VOICE, true);
+        pip_feature(PIP_F_BATTERY, true);
+        pip_feature(PIP_F_TIME, true);
+        pip_feature(PIP_F_NOISE, true);
+        settings_save();
+        if (nvs_open("keypet", NVS_READWRITE, &h) == ESP_OK) {
+            if (nvs_set_u8(h, "cfgv", 1) == ESP_OK) nvs_commit(h);
+            nvs_close(h);
+        }
     }
     profile_on_change(profile_save);
 }
