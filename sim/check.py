@@ -416,7 +416,7 @@ ok &= check("voice: 16 sounds audible, ending, pitched right (voice_test)", r.re
 import wave, struct
 def loudness(events, secs, windows):
     path = os.path.join(tmp, "v.wav")
-    subprocess.run([sim, "--out", os.path.join(tmp, "v.png"), "--wav", path, "--secs", str(secs), "--events", events], check=True, capture_output=True)
+    subprocess.run([sim, "--out", os.path.join(tmp, "v.png"), "--wav", path, "--secs", str(secs), "--events", events, "--test-mode"], check=True, capture_output=True)
     w = wave.open(path); d = struct.unpack(f"<{w.getnframes()}h", w.readframes(w.getnframes()))
     return [(sum(x * x for x in d[int(a * 16000):int(b * 16000)]) / max(1, int((b - a) * 16000))) ** .5 for a, b in windows]
 quiet, poked = loudness("0.5:d233,233 0.55:u", 1.0, [(0, .45), (.5, .8)])
@@ -438,7 +438,7 @@ try:
         ev = f"0.1:H{theme} 0.2:oqr"
         for k in range(len(links)):
             path = os.path.join(tmp, f"qr{k}.png")
-            subprocess.run([sim, "--out", path, "--secs", str(0.6 + k * 0.6), "--events", ev], check=True, capture_output=True)
+            subprocess.run([sim, "--out", path, "--secs", str(0.6 + k * 0.6), "--events", ev, "--test-mode"], check=True, capture_output=True)
             got = cv2.QRCodeDetector().detectAndDecode(cv2.imread(path))[0]
             ok &= check(f"theme {theme}: QR {k + 1} scans to {links[k]}", got == links[k], got)
             t = 0.6 + k * 0.6  # swipe left to the next code
