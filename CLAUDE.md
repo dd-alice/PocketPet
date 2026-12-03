@@ -41,7 +41,8 @@ tools/pipdebug.sh                 # debug page http://localhost:8765 (USB, or th
   `docs/firmware/firmware.js`, built with `KEYPET_PUBLIC=1` in `firmware/build-release`).
 - Public vs the owner's build: `private/` is gitignored; if `private/aitu_mark.c` exists the sim and firmware add it and
   define `KEYPET_AITU` (the AITU mark on the badge). Without it the badge draws Pip's eyes. Nothing personal goes in git:
-  the badge name and QR links are `ui/profile.c` defaults, set per keychain from the panel and kept in NVS.
+  the badge name and QR links are `ui/profile.c` defaults (this fork's owner chose to put her name there), set per
+  keychain from the panel and kept in NVS.
 
 ## The panel (what end users get)
 
@@ -74,8 +75,9 @@ Left alone for `pip_power()` seconds (default 30; touch, buttons, lifting him, n
 renders black and prints `display=0`); turning it over or any button wakes it (that press does nothing else).
 
 **Shell** (`ui/shell.c`): Pip ⇄ menu ⇄ apps, side buttons (top = open, bottom = back/meet). `apps[]` in
-`ui/apps.c`: the first `app_count` are the menu; apps with `.group` (the games) follow and are shown by the
-list menu when their owner row ("games") is opened. An app gets `.imu` (accelerometer, g) and `.gyro` (deg/s,
+`ui/apps.c`: the menu lists the visible ones in registry order (the index is the bit in the saved mask, so new
+apps go at the end); apps with `.group` (the games) are shown by the list menu when their owner row ("games") is
+opened; the `.side` one (care) is Pip's own screen: swipe right from his face (swipe left is the menu). An app gets `.imu` (accelerometer, g) and `.gyro` (deg/s,
 QMI8658 on the board, event `g` in pipsim) while it is open. The maze's physics is plain C in `ui/maze.c`
 (`maze_test` checks it). Menu styles: list wheel (Приборка/Диагностика), honeycomb and
 carousel (themes hidden today). List rows are pre-rendered A8 masks at every size (rows_build/shrink) — never scale

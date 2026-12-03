@@ -1052,10 +1052,10 @@ void pip_create(lv_obj_t *parent)
     dev_create(parent); /* over the canvas */
 
     s.face.color = 0xFFFF;
-    s.face.pupil_color = 0xDC5F; /* #D98BFF: a touch above black so a pupil at the rim still reads on AMOLED */
-    s.face.heart_color = 0xDC5F; /* #D98BFF */
+    s.face.pupil_color = 0x8810; /* #8C0286: well above black, so a pupil at the rim still reads on AMOLED */
+    s.face.heart_color = 0xC00C; /* #C40361 */
     s.face.shading = 0; /* flat whites: the soft shadow crescent cost a third of the ESP32 frame */
-    s.face.blush_color = 0xFBD4; /* #FF7AA0 */
+    s.face.blush_color = 0xC00C; /* #C40361 */
     shape_t start = mood_shape(&moods[0]);
     for (int i = 0; i < 2; i++)
         for (int j = 0; j < SHAPE_N; j++) s.shape[i][j].x = ((const float *)&start)[j];

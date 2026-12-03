@@ -2,10 +2,10 @@
 #include "doodle.h"
 #include <string.h>
 
-/* until someone sets their own: an obvious placeholder, and a code that leads to the project */
+/* until someone sets their own from the panel: the owner's name, and a code that leads to the project */
 profile_t profile = {
-    .first = "Твоё",
-    .last = "Имя",
+    .first = "Darina",
+    .last = "Dudka",
     .org = "KeyPet",
     .link = {{"GitHub", "Pip-KeyPet", "https://github.com/NovikovVisuals/Pip-KeyPet"}},
 };

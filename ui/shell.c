@@ -29,6 +29,7 @@ static struct {
     th_cell_t scroll_cells[24];
     int tick_row; /* tick_row: the wheel clicks each time a new row reaches the middle */
     lv_draw_buf_t *sprites[ICON_COUNT];
+    lv_obj_t *bat_text;
     int open;  /* app index, -1 = none */
     int style; /* MENU_* */
     /* carousel */
@@ -49,7 +50,7 @@ static struct {
 } sh = {.open = -1, .style = MENU_HONEYCOMB};
 
 /* Visibility is an index mask over the stable app registry. Hidden apps remain compiled and can be restored. */
-static uint32_t app_mask = (1u<<0)|(1u<<1)|(1u<<3)|(1u<<4)|(1u<<8)|(1u<<9)|(1u<<13)|(1u<<18);
+static uint32_t app_mask = (1u<<0)|(1u<<1)|(1u<<4)|(1u<<8)|(1u<<9)|(1u<<13)|(1u<<18)|(1u<<21);
 static int menu_ids[24], menu_n;
 static int group_ids[24], group_n;
 static bool icons_stale = true;
@@ -57,16 +58,29 @@ static void icons_build(void);
 static void layout(void);
 static void chrome_build(void);
 static void group_leave(void);
-static bool app_visible(int i) { return i >= 0 && i < app_total && (app_mask & (1u << i)); }
+static bool app_visible(int i) { return i >= 0 && i < app_total && (apps[i].side || (app_mask & (1u << i))); }
+static int side_app(void)
+{
+    for (int i = 0; i < app_total; i++) if (apps[i].side) return i;
+    return -1;
+}
+static void rows_build(void);
+
+static int bright = 80;
+int shell_brightness(void) { return bright; }
+void shell_brightness_set(int percent) { bright = percent < 10 ? 10 : percent > 100 ? 100 : percent; }
 static void menu_rebuild(void)
 {
     /* A visible grouped app must keep its owner in the main menu, or it would become unreachable. */
-    for (int i = app_count; i < app_total; i++) if (app_visible(i) && apps[i].group)
-        for (int k = 0; k < app_count; k++)
+    for (int i = 0; i < app_total; i++) if (app_visible(i) && apps[i].group)
+        for (int k = 0; k < app_total; k++)
             if (!strcmp(apps[k].id, apps[i].group)) app_mask |= 1u << k;
     menu_n = group_n = 0;
-    for (int i = 0; i < app_count; i++) if (app_visible(i)) menu_ids[menu_n++] = i;
-    for (int i = app_count; i < app_total; i++) if (app_visible(i)) group_ids[group_n++] = i;
+    for (int i = 0; i < app_total; i++) {
+        if (!app_visible(i) || apps[i].side) continue;
+        if (apps[i].group) group_ids[group_n++] = i;
+        else menu_ids[menu_n++] = i;
+    }
     if (menu_n < 1) { app_mask |= 1u; menu_ids[menu_n++] = 0; }
 }
 static int list_app(int slot) { return sh.group ? (slot >= 0 && slot < group_n ? group_ids[slot] : -1) : (slot >= 0 && slot < menu_n ? menu_ids[slot] : -1); }
@@ -77,9 +91,10 @@ void shell_app_visibility_set(uint32_t mask)
     menu_rebuild();
     if (!sh.menu_scr) return; /* settings_load() runs before the LVGL menu is created */
     bool owner_visible = false;
-    if (sh.group) for (int i = 0; i < app_count; i++)
+    if (sh.group) for (int i = 0; i < app_total; i++)
         if (app_visible(i) && !strcmp(apps[i].id, sh.group)) owner_visible = true;
     if (sh.group && (!owner_visible || group_n == 0)) group_leave();
+    rows_build(); /* the rows are numbered by their place in the menu */
     icons_stale = true;
     if (sh.style != MENU_LIST) icons_build();
     sh.n = sh.group ? group_n : menu_n;
@@ -112,18 +127,23 @@ lv_draw_buf_t *shell_icon(int icon)
 int64_t shell_local_time(void) { return sh.now + (int64_t)sh.tz * 60; }
 
 static struct { int pct; bool charging; } bat = {-1, false};
+const char *shell_battery_text(void);
 static void bat_show(void)
 {
     if (!sh.bat) return;
-    lv_obj_set_flag(sh.bat, LV_OBJ_FLAG_HIDDEN, bat.pct < 0);
-    if (bat.pct < 0) return;
-    uint32_t c = bat.pct < 20 ? 0xFF453A : bat.pct < 50 ? 0xFF9F0A : 0x34C759;
+    bool hide = bat.pct < 0 || TH_TERMINAL; /* the terminal's header already says it */
+    lv_obj_set_flag(sh.bat, LV_OBJ_FLAG_HIDDEN, hide);
+    if (hide) return;
+    uint32_t c = bat.pct < 20 ? th->accent : th->text;
+    lv_label_set_text(sh.bat_text, shell_battery_text());
+    lv_obj_set_style_text_font(sh.bat_text, th->small, 0);
+    lv_obj_set_style_text_color(sh.bat_text, lv_color_hex(th->text), 0);
     lv_obj_set_width(sh.bat_fill, 2 + 26 * bat.pct / 100);
     lv_obj_set_style_bg_color(sh.bat_fill, lv_color_hex(c), 0);
 }
 void shell_battery(int percent, bool charging)
 {
-    bool changed = percent != bat.pct;
+    bool changed = percent != bat.pct || charging != bat.charging;
     bat.pct = percent, bat.charging = charging, pip_battery(percent, charging);
     if (changed) bat_show();
 }
@@ -368,10 +388,17 @@ static void rows_build(void)
     if (!pen) pen = lv_canvas_create(sh.menu_scr), lv_obj_add_flag(pen, LV_OBJ_FLAG_HIDDEN);
     lv_canvas_set_draw_buf(pen, base);
     if (old) lv_draw_buf_destroy(old);
+    for (int i = 0; i < app_total; i++) { /* no image may keep a mask that is about to be freed */
+        lv_image_set_src(sh.rows[i], NULL), lv_image_set_src(sh.lens_rows[i], NULL);
+    }
     for (int i = 0; i < app_total; i++) {
         char text[48];
         if (apps[i].group) lv_snprintf(text, sizeof text, "%s", apps[i].name); /* a group's rows wear a small icon instead */
-        else lv_snprintf(text, sizeof text, "%02d  %s", i + 1, apps[i].name);
+        else {
+            int no = 1;
+            while (no <= menu_n && menu_ids[no - 1] != i) no++;
+            lv_snprintf(text, sizeof text, "%02d  %s", no, apps[i].name);
+        }
         const char *t = th_label(text);
         lv_point_t sz;
         lv_text_get_size(&sz, t, font, th->caps, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
@@ -517,6 +544,7 @@ void shell_set_menu_style(int style)
 {
     sh.style = style;
     sh.vx = sh.vy = 0;
+    bat_show(); /* its look follows the theme */
     if (style != MENU_LIST) icons_build();
     bool list = style == MENU_LIST;
     if (!list && sh.group) {
@@ -553,7 +581,7 @@ static void group_enter(const char *id, int pos)
     if (!sh.group) sh.saved_pos = sh.pos;
     sh.group = id, sh.lo = 0, sh.n = 0;
     group_n = 0;
-    for (int i = app_count; i < app_total; i++)
+    for (int i = 0; i < app_total; i++)
         if (app_visible(i) && apps[i].group && !strcmp(apps[i].group, id)) group_ids[group_n++] = i;
     sh.n = group_n;
     sh.pos = (float)pos, sh.tick_row = pos;
@@ -571,7 +599,7 @@ static void group_leave(void)
 
 static bool group_owner(int i) /* some apps are listed under this one */
 {
-    for (int k = app_count; k < app_total; k++)
+    for (int k = 0; k < app_total; k++)
         if (app_visible(k) && apps[k].group && !strcmp(apps[k].group, apps[i].id)) return true;
     return false;
 }
@@ -583,7 +611,6 @@ static void restyle_menu(void)
     icons_stale = true; /* drawn when a menu style that shows them comes up */
     for (int i = 0; i < app_total; i++) {
         lv_obj_set_style_image_recolor(sh.lens_rows[i], lv_color_hex(TH_TERMINAL ? th->bg : th->text), 0);
-        lv_image_set_src(sh.rows[i], NULL), lv_image_set_src(sh.lens_rows[i], NULL); /* the masks are about to change */
     }
     rows_build();
     lv_obj_set_style_bg_opa(sh.lens, TH_TERMINAL ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
@@ -618,7 +645,12 @@ static void app_gesture(lv_event_t *e)
 {
     (void)e;
     if (sh.open >= 0 && apps[sh.open].vertical) return;
-    if (lv_indev_get_gesture_dir(lv_indev_active()) == LV_DIR_BOTTOM) back_to_menu();
+    lv_dir_t d = lv_indev_get_gesture_dir(lv_indev_active());
+    if (sh.open >= 0 && apps[sh.open].side) { /* left of Pip: swipe back left (or down) to him */
+        if (d == LV_DIR_LEFT || d == LV_DIR_BOTTOM) shell_home();
+        return;
+    }
+    if (d == LV_DIR_BOTTOM) back_to_menu();
 }
 
 static void close_app(void)
@@ -651,12 +683,15 @@ static void open_app(int i)
     lv_obj_set_style_text_color(sh.app_scr, lv_color_hex(th->text), 0);
     lv_obj_add_event_cb(sh.app_scr, app_gesture, LV_EVENT_GESTURE, NULL);
     apps[i].open(sh.app_scr);
+    if (apps[i].side) /* two dots: this screen, and Pip to the right of it */
+        for (int k = 0; k < 2; k++) th_box(sh.app_scr, SCR / 2 - 16 + k * 22, 14, 10, 10, LV_RADIUS_CIRCLE, k ? th->faint : th->accent);
     if (TH_TERMINAL) { /* the hints say how back works */
         go(sh.app_scr, LV_SCREEN_LOAD_ANIM_NONE, 0, false);
         if (old) lv_obj_delete_async(old);
         return;
     }
     if (apps[i].vertical) { lv_screen_load_anim(sh.app_scr, LV_SCREEN_LOAD_ANIM_FADE_IN, 200, 0, old != NULL); return; } /* no pull-down */
+    if (apps[i].side) { lv_screen_load_anim(sh.app_scr, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT, 250, 0, old != NULL); return; }
     lv_obj_t *pill = lv_obj_create(sh.app_scr); /* "pull down to go back" handle */
     lv_obj_remove_style_all(pill);
     lv_obj_set_size(pill, 44, 5);
@@ -670,6 +705,7 @@ static void open_app(int i)
 static void back_to_menu(void)
 {
     if (sh.open < 0) return;
+    if (apps[sh.open].side) { shell_home(); return; }
     const char *group = apps[sh.open].group;
     if (group && sh.style != MENU_LIST) { shell_open(group); return; } /* out of a game: back to the games' own screen */
     int i = sh.open;
@@ -690,7 +726,7 @@ bool shell_open(const char *id)
     for (int i = 0; i < app_total; i++)
         if (!strcmp(apps[i].id, id)) {
             if (!app_visible(i)) return false;
-            if (i < app_count) {
+            if (!apps[i].group && !apps[i].side) {
                 if (sh.group) group_leave();
                 int slot = 0; while (slot < menu_n && menu_ids[slot] != i) slot++;
                 if (slot < menu_n) sh.pos = (float)slot, sh.pan_x = -sh.hx[slot], sh.pan_y = -sh.hy[slot];
@@ -737,8 +773,9 @@ void shell_home(void)
     if (lv_screen_active() == sh.pip_scr) return;
     if (sh.group) group_leave(); /* the menu comes back as the menu */
     bool app = sh.open >= 0;
+    lv_screen_load_anim_t anim = sh.open >= 0 && apps[sh.open].side ? LV_SCREEN_LOAD_ANIM_MOVE_LEFT : LV_SCREEN_LOAD_ANIM_MOVE_BOTTOM;
     close_app();
-    go(sh.pip_scr, LV_SCREEN_LOAD_ANIM_MOVE_BOTTOM, 250, app); /* an app screen is deleted after */
+    go(sh.pip_scr, anim, 250, app); /* an app screen is deleted after */
 }
 
 /* Top (PWR): Pip -> menu -> the app in the middle; apps may use it. Bottom (BOOT): "meet" on Pip,
@@ -764,6 +801,7 @@ void shell_button(int id)
 
 static void from_pip(int dir)
 {
+    if (dir > 0) { open_app(side_app()); return; } /* swipe right: his own screen; left: the menu */
     show_menu(sh.style == MENU_HONEYCOMB ? LV_SCREEN_LOAD_ANIM_FADE_IN
               : dir < 0                  ? LV_SCREEN_LOAD_ANIM_MOVE_LEFT
                                          : LV_SCREEN_LOAD_ANIM_MOVE_RIGHT);
@@ -858,12 +896,15 @@ void shell_create(void)
     sh.name = lv_label_create(sh.menu_scr);
     sh.bat = lv_obj_create(sh.menu_scr); /* the body with the fill inside, the nub on the right */
     lv_obj_remove_style_all(sh.bat);
-    lv_obj_set_size(sh.bat, 38, 16);
+    lv_obj_set_size(sh.bat, 116, 28);
     lv_obj_remove_flag(sh.bat, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_align(sh.bat, LV_ALIGN_TOP_MID, 0, 14);
+    lv_obj_align(sh.bat, LV_ALIGN_TOP_MID, 5, 26);
+    sh.bat_text = th_text(sh.bat, th->small, th->text, "");
+    lv_obj_align(sh.bat_text, LV_ALIGN_LEFT_MID, 48, 0);
     lv_obj_t *body = lv_obj_create(sh.bat);
     lv_obj_remove_style_all(body);
     lv_obj_set_size(body, 34, 16);
+    lv_obj_set_pos(body, 0, 6);
     lv_obj_set_style_radius(body, 4, 0);
     lv_obj_set_style_border_width(body, 2, 0);
     lv_obj_set_style_border_color(body, lv_color_hex(0x8E8E93), 0);
@@ -873,7 +914,7 @@ void shell_create(void)
     lv_obj_set_size(sh.bat_fill, 2, 8);
     lv_obj_set_style_radius(sh.bat_fill, 2, 0);
     lv_obj_set_style_bg_opa(sh.bat_fill, LV_OPA_COVER, 0);
-    th_box(sh.bat, 35, 5, 3, 6, 1, 0x8E8E93);
+    th_box(sh.bat, 35, 11, 3, 6, 1, 0x8E8E93);
     bat_show();
     lv_obj_add_flag(sh.menu_scr, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(sh.menu_scr, menu_input, LV_EVENT_PRESSED, NULL);

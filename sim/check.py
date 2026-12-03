@@ -22,10 +22,10 @@ def run(events, secs=1.5, name="x", mode=("--test-mode",)):  # every app on and 
     return img, status
 
 def pupils(img):
-    """centroid of the violet pupil pixels (#D98BFF, ui/pip.c), which is where Pip is looking"""
+    """centroid of the purple pupil pixels (#8C0286, ui/pip.c), which is where Pip is looking"""
     def g(x, y):
         r, gr, b = img.rgb.getpixel((x, y))
-        return b > 180 and 130 < r < b - 15 and 80 < gr < r - 40
+        return 120 < r < 160 and gr < 25 and 115 < b < 150
     # solid patches only: stray antialiased pixels do not count
     inside = lambda x, y: (x - 233) ** 2 + (y - 233) ** 2 < 225 ** 2  # the glass, without the bezel
     pts = [(x, y) for y in range(3, 463, 2) for x in range(3, 463, 2) if inside(x, y) and all(g(x + dx, y + dy) for dx, dy in
@@ -225,13 +225,13 @@ ok &= check("quick flick on Pip -> menu (not petting)", st["screen"] == "menu" a
 _, st = run(flick + " 1.2:d233,233 1.25:u", 1.8)
 ok &= check("honeycomb: tap the middle icon -> clock", st["screen"] == "clock", st)
 _, st = run(flick + " 1.2:d171,125 1.25:u", 1.8)
-ok &= check("honeycomb: tap a neighbour -> care", st["screen"] == "care", st)
+ok &= check("honeycomb: tap a neighbour -> Quick QR (care is not in the menu)", st["screen"] == "qr", st)
 _, st = run(flick + " 1.2:d330,330 1.3:m260,260 1.4:m180,180 1.45:u 2.2:P", 2.8)
 ok &= check("honeycomb: pan, top button opens the app now in focus (not clock)", st["screen"] not in ("clock", "menu", "pip"), st)
 _, st = run(flick + " 1.2:d40,233 1.25:u 1.35:d40,233 1.4:u", 1.9)
 ok &= check("honeycomb: double tap on nothing -> Pip", st["screen"] == "pip", st)
 _, st = run("0.01:H0 0.2:Y " + flick0 + " 1.2:d330,196 1.3:m250,196 1.4:m160,196 1.45:u 2:d233,196 2.05:u", 2.6)
-ok &= check("carousel style still works: flick, tap -> care", st["screen"] == "care", st)
+ok &= check("carousel style still works: flick, tap -> Quick QR (care is not in the menu)", st["screen"] == "qr", st)
 _, st = run(flick + " 1.2:d233,233 1.25:u 2:d233,150 2.05:m233,220 2.1:m233,300 2.15:u", 2.8)
 ok &= check("swipe down in an app -> menu", st["screen"] == "menu", st)
 _, st = run("0.2:P 0.7:P", 1.2)
@@ -261,10 +261,10 @@ ok &= check("Приборка is the default style", st["theme"] == "1", st)
 _, st = run("0.1:H1 " + flick0 + " 1.2:d233,233 1.25:u", 1.8)
 ok &= check("Приборка list menu: tap the middle row -> clock", st["screen"] == "clock", st)
 _, st = run("0.1:H1 " + flick0 + " 1.2:d233,300 1.25:m233,260 1.3:m233,244 1.6:u 2.2:d233,233 2.25:u", 2.8)
-ok &= check("list menu: drag up a row, hold, let go, tap the middle -> care", st["screen"] == "care", st)
+ok &= check("list menu: drag up a row, hold, let go, tap the middle -> Quick QR (care is not in the menu)", st["screen"] == "qr", st)
 _, st = run("0.1:H3 0.2:P 0.5:d233,330 0.53:m233,280 0.56:m233,230 0.59:m233,180 0.6:u 2.2:P", 2.6)
 ok &= check("list menu: a flick coasts several rows and lands on one", st["screen"] not in ("menu", "clock", "care", "qr"), st)
-app_ids = ["bt", "clock", "care", "qr", "noise", "badge", "games", "xo", "eight", "coin", "dice", "maze", "timer", "stopwatch", "torch", "ball", "style", "notify", "music", "camera", "remote"]
+app_ids = ["bright", "bt", "clock", "care", "qr", "noise", "badge", "games", "xo", "eight", "coin", "dice", "maze", "timer", "stopwatch", "torch", "ball", "style", "notify", "music", "camera", "remote"]
 # the maze: the physics on its own (perfect mazes, a steered ball gets out, nothing shakes it through a wall), then the app
 r = subprocess.run([os.path.join(os.path.dirname(sim), "maze_test")], capture_output=True, text=True)
 ok &= check("maze: perfect mazes, a steered ball gets out, never through a wall (maze_test)", r.returncode == 0, r.stderr.strip())
@@ -294,7 +294,7 @@ ok &= check("asleep: picked up (turned) wakes him", st["display"] == "1", st)
 _, st = run("0.05:H1 0.3:obadge", 36)
 ok &= check("the badge holds him awake", (st["display"], st["screen"]) == ("1", "badge"), st)
 img, st = run("0.3:Z", 40); img = img.convert("RGB")
-ok &= check("updating: the notice stays lit until the reset", st["display"] == "1" and img.getpixel((233, 140)) == (0, 0, 0) and max(img.crop((120, 170, 346, 210)).getdata()) > (200, 200, 200), st)
+ok &= check("updating: the notice stays lit until the reset", st["display"] == "1" and max(img.getpixel((233, 140))) < 48 and max(img.crop((120, 170, 346, 210)).getdata()) > (200, 200, 200), st)
 for t in range(4):
     bad = []
     for a in app_ids:
@@ -316,9 +316,34 @@ ok &= check("as shipped: a visible one does", st["screen"] == "clock", st)
 _, st = run("0.1:V35 0.5:Q", 1.5, mode=())
 ok &= check("as shipped: blowing does nothing", st["reaction"] != "blown", st)
 
+# Pip's own screen is left of his face, the menu right of it; brightness is an app of its own
+right = "0.5:d110,233 0.6:m170,233 0.65:m270,233 0.7:m360,233 0.75:u"
+left = "d360,233 1.35:m300,233 1.4:m200,233 1.45:m110,233 1.5:u"
+for t in (1, 3):
+    _, st = run(f"0.1:H{t} " + right, 1.2, mode=())
+    ok &= check(f"theme {t}: swipe right on Pip -> his own screen", st["screen"] == "care", st)
+    _, st = run(f"0.1:H{t} " + right + " 1.3:" + left, 2.2, mode=())
+    ok &= check(f"theme {t}: swipe back left -> Pip", st["screen"] == "pip", st)
+    _, st = run(f"0.1:H{t} " + right + " 1.3:B", 2.0, mode=())
+    ok &= check(f"theme {t}: bottom button on his screen -> Pip, not the menu", st["screen"] == "pip", st)
+_, st = run("0.1:H1 0.5:d360,233 0.6:m300,233 0.65:m200,233 0.7:m110,233 0.75:u", 1.3, mode=())
+ok &= check("swipe left on Pip -> menu", st["screen"] == "menu", st)
+_, st = run("0.1:H1 0.2:onoise", 0.8, mode=())
+ok &= check("as shipped: the noise meter is out of the menu, brightness is in", st["screen"] == "pip" and int(st["apps"]) & (1 << 3) == 0 and bool(int(st["apps"]) & (1 << 21)), st)
+for t in (1, 3):
+    _, st = run(f"0.1:H{t} 0.2:obright 0.6:d125,290 0.65:u", 1.2, mode=())
+    ok &= check(f"theme {t}: brightness: tap the first step -> 25%", st["screen"] == "bright" and st["bright"] == "25", st)
+    _, st = run(f"0.1:H{t} 0.2:obright 0.6:P 0.9:P", 1.4, mode=())
+    ok &= check(f"theme {t}: brightness: the top button steps up from 80 to 100, then round to 25", st["bright"] == "25", st)
+img, _ = run("0.1:H1 0.2:P", 0.9, mode=())
+full = sum(1 for y in range(24, 58) for x in range(160, 310) if img.getpixel((x, y)) > 150)
+img, _ = run("0.1:H1 0.15:J7 0.2:P", 0.9, mode=())
+low = sum(1 for y in range(24, 58) for x in range(160, 310) if img.getpixel((x, y)) > 150)
+ok &= check("menu: the battery icon and percent at the top, following the level", full > 100 and low > 40 and full != low, (full, low))
+
 # Диагностика: the terminal layouts drive the same apps through the buttons the hints promise
 _, st = run("0.1:H3 0.2:P 0.5:d233,300 0.55:m233,260 0.6:m233,244 0.9:u 1.5:P", 1.9)
-ok &= check("Диагностика list: drag up a row, top button opens the focused app -> care", st["screen"] == "care", st)
+ok &= check("Диагностика list: drag up a row, top button opens the focused app -> Quick QR (care is not in the menu)", st["screen"] == "qr", st)
 _, st = run("0.1:H3 0.2:ostopwatch 0.5:B", 0.9)
 ok &= check("stopwatch at zero: bottom button leaves -> menu", st["screen"] == "menu", st)
 _, st = run("0.1:H3 0.2:otimer 0.4:d243,40 0.45:m240,40 0.5:u 0.8:P", 63.5)
