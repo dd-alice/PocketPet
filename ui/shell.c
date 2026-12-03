@@ -77,6 +77,9 @@ void shell_app_visibility_set(uint32_t mask)
         layout();
     }
 }
+static void layout(void);
+static void chrome_build(void);
+static void group_leave(void);
 static bool icons_stale = true;
 static void icons_build(void) /* the honeycomb's and carousel's sprites: SDF art, slow, so only when needed */
 {
@@ -504,7 +507,8 @@ void shell_set_menu_style(int style)
     if (style != MENU_LIST) icons_build();
     bool list = style == MENU_LIST;
     if (!list && sh.group) sh.group = NULL, sh.lo = 0, sh.n = menu_n, sh.pos = sh.saved_pos; /* groups are the list's */
-    for (int i = 0; i < menu_n; i++) lv_obj_set_flag(sh.icons[i], LV_OBJ_FLAG_HIDDEN, list);
+    for (int i = 0; i < app_count; i++) lv_obj_set_flag(sh.icons[i], LV_OBJ_FLAG_HIDDEN, true);
+    if (!list) for (int i = 0; i < menu_n; i++) lv_obj_set_flag(sh.icons[i], LV_OBJ_FLAG_HIDDEN, false);
     for (int i = 0; i < app_total; i++) lv_obj_set_flag(sh.rows[i], LV_OBJ_FLAG_HIDDEN, !list);
     lv_obj_set_flag(sh.marker, LV_OBJ_FLAG_HIDDEN, !list);
     lv_obj_set_flag(sh.lens, LV_OBJ_FLAG_HIDDEN, !list);
