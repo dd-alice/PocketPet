@@ -60,6 +60,10 @@ static void group_leave(void);
 static bool app_visible(int i) { return i >= 0 && i < app_total && (app_mask & (1u << i)); }
 static void menu_rebuild(void)
 {
+    /* A visible grouped app must keep its owner in the main menu, or it would become unreachable. */
+    for (int i = app_count; i < app_total; i++) if (app_visible(i) && apps[i].group)
+        for (int k = 0; k < app_count; k++)
+            if (!strcmp(apps[k].id, apps[i].group)) app_mask |= 1u << k;
     menu_n = group_n = 0;
     for (int i = 0; i < app_count; i++) if (app_visible(i)) menu_ids[menu_n++] = i;
     for (int i = app_count; i < app_total; i++) if (app_visible(i)) group_ids[group_n++] = i;
