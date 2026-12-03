@@ -113,6 +113,21 @@ static const char *app_name(const char *bundle) /* the apps people have; anythin
     return dot ? dot + 1 : bundle;
 }
 
+static void ancs_fetch(void);
+
+/* The phone refused the request (the notification is already gone, say): no reply will come on the Data Source,
+   so drop that one and go on, or the queue would wait for it until the next reconnect */
+static int ancs_asked(uint16_t conn, const struct ble_gatt_error *err, struct ble_gatt_attr *attr, void *arg)
+{
+    (void)conn, (void)attr;
+    if (err->status && fetching && q_n && q[0].uid == (uint32_t)(uintptr_t)arg) {
+        memmove(&q[0], &q[1], sizeof q[0] * --q_n);
+        fetching = false;
+        ancs_fetch();
+    }
+    return 0;
+}
+
 static void ancs_fetch(void)
 {
     if (fetching || !q_n || !b.cp || !b.ready) return;
@@ -120,7 +135,7 @@ static void ancs_fetch(void)
     uint8_t cmd[] = {0, 0, 0, 0, 0, 0, 1, 64, 0, 3, 480 & 255, 480 >> 8, 5};
     memcpy(&cmd[1], &q[0].uid, 4);
     fetching = true, ds_len = 0;
-    if (ble_gattc_write_flat(b.conn, b.cp, cmd, sizeof cmd, NULL, NULL)) fetching = false;
+    if (ble_gattc_write_flat(b.conn, b.cp, cmd, sizeof cmd, ancs_asked, (void *)(uintptr_t)q[0].uid)) fetching = false;
 }
 
 typedef struct { uint32_t uid; uint8_t category; bool quiet; char app[64], title[66], text[482], date[20]; } note_t;
@@ -752,7 +767,7 @@ static int dbg_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt 
         ESP_LOGI(TAG, "debug page connected");
         advertise();
     }
-    static char line[200];
+    static char line[480]; /* as debug.c's LINE_MAX_B */
     static int len;
     uint8_t d[200];
     uint16_t n = 0;

@@ -32,6 +32,7 @@
 #include <string.h>
 #include <time.h>
 
+#define LINE_MAX_B 480 /* the longest command: link i with a 198-character address (ble.c collects as much) */
 #define HIST_N (24 * 60)
 typedef struct { int32_t t; uint8_t mood, need[5], why; int8_t day, v; uint8_t asleep, tag[2]; } hist_t; /* 16 bytes */
 #define HIST_TAG(h) ((h).tag[0] == 'P' && (h).tag[1] == 'h') /* ours: the partition may hold another firmware's bytes */
@@ -87,7 +88,7 @@ static void put(const char *s) /* to USB, and to the page over Bluetooth when it
 
 void debug_line(char *line)
 {
-    char l[160];
+    char l[LINE_MAX_B];
     snprintf(l, sizeof l, "%s", line);
     if (ble_lines) xQueueSend(ble_lines, l, 0);
 }
@@ -185,7 +186,7 @@ static void json_str(char *b, size_t n, const char *s) /* a JSON string, quoted,
     if (k + 1 < n) b[k++] = '"';
     for (; *s && k + 3 < n; s++) {
         if (*s == '"' || *s == '\\') b[k++] = '\\';
-        b[k++] = *s;
+        b[k++] = (unsigned char)*s < 0x20 ? ' ' : *s; /* a raw tab or CR would break the JSON */
     }
     if (k + 1 < n) b[k++] = '"';
     b[k] = 0;
@@ -193,7 +194,7 @@ static void json_str(char *b, size_t n, const char *s) /* a JSON string, quoted,
 
 static void config(void) /* @C: everything the settings page shows */
 {
-    static char b[1600], t[260];
+    static char b[2200], t[260]; /* b: room for every field full and escaped */
     int n = snprintf(b, sizeof b, "@C {\"ver\":\"%s\",\"power\":%d,\"bright\":%d,\"eco\":%d,\"theme\":%d,\"privacy\":%d,\"feat\":[",
                      esp_app_get_description()->version, pip_power_after(), settings_brightness(), pip_eco_on(), theme_index(),
                      phone_privacy());
@@ -218,6 +219,14 @@ static void field(char *dst, size_t n, char **s) /* the next "|"-separated field
     char *e = strchr(*s, '|');
     if (e) *e = 0;
     snprintf(dst, n, "%s", *s);
+    /* cut to fit: it must not end inside a character (a Cyrillic letter is two bytes) */
+    size_t len = strlen(dst), i = len;
+    while (i > 0 && ((unsigned char)dst[i - 1] & 0xC0) == 0x80) i--;
+    if (i > 0) {
+        unsigned char c = (unsigned char)dst[i - 1];
+        size_t need = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
+        if (len - (i - 1) < need) dst[i - 1] = 0;
+    }
     *s = e ? e + 1 : *s + strlen(*s);
 }
 
@@ -259,7 +268,7 @@ static void command(char *line)
     ui_lock();
     if (!strcmp(c, "mood") && n > 1) pip_set_mood((int)a1);
     else if (!strcmp(c, "auto")) pip_auto(true), demo_s = 0;
-    else if (!strcmp(c, "react") && n > 1) pip_react((int)a1, n > 2 ? a2 : 3, pip_mood_name((int)a1));
+    else if (!strcmp(c, "react") && n > 1 && a1 >= 0 && a1 < PIP_MOOD_COUNT) pip_react((int)a1, n > 2 ? a2 : 3, pip_mood_name((int)a1));
     else if (!strcmp(c, "need") && n > 2) {
         float *v[5] = {&p->food, &p->energy, &p->fun, &p->love, &p->walk};
         if (a1 >= 0 && a1 < 5) *v[(int)a1] = clamp01(a2);
@@ -301,10 +310,10 @@ static void debug_task(void *arg)
     (void)arg;
     usb_serial_jtag_driver_config_t cfg = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
     cfg.rx_buffer_size = 512;
-    ble_lines = xQueueCreateWithCaps(8, 160, MALLOC_CAP_SPIRAM); /* internal RAM is the scarce one */
+    ble_lines = xQueueCreateWithCaps(8, LINE_MAX_B, MALLOC_CAP_SPIRAM); /* internal RAM is the scarce one */
     hist_load();
     if (usb_serial_jtag_driver_install(&cfg) != ESP_OK) vTaskDelete(NULL);
-    static char line[200];
+    static char line[LINE_MAX_B], bl[LINE_MAX_B]; /* static: not on this task's small stack */
     int len = 0;
     int64_t next_status = 0, next_hist = 0;
     for (;;) {
@@ -314,7 +323,6 @@ static void debug_task(void *arg)
             if (buf[i] == '\n') line[len] = 0, command(line), len = 0;
             else if (len < (int)sizeof line - 1) line[len++] = (char)buf[i];
         }
-        char bl[160];
         while (xQueueReceive(ble_lines, bl, 0)) command(bl);
         int64_t now = esp_timer_get_time();
         if (now >= next_status) next_status = now + 1000000, status();

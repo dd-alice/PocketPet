@@ -315,11 +315,13 @@ static void rows_build(void)
     static lv_draw_buf_t *base;
     const lv_font_t *font = th->title ? th->title : th->body; /* 40 px capitals, shrunk; never scaled up */
     int h = lv_font_get_line_height(font), big = th->title ? 40 : 28; /* the font's px size */
-    if (base && base->header.h != h) lv_draw_buf_destroy(base), base = NULL;
+    lv_draw_buf_t *old = NULL; /* freed only after the canvas lets go of it: set_draw_buf still reads the previous one */
+    if (base && base->header.h != h) old = base, base = NULL;
     if (!base) base = lv_draw_buf_create(SCR, h, LV_COLOR_FORMAT_A8, 0);
     LV_ASSERT_MALLOC(base);
     if (!pen) pen = lv_canvas_create(sh.menu_scr), lv_obj_add_flag(pen, LV_OBJ_FLAG_HIDDEN);
     lv_canvas_set_draw_buf(pen, base);
+    if (old) lv_draw_buf_destroy(old);
     for (int i = 0; i < app_total; i++) {
         char text[48];
         if (apps[i].group) lv_snprintf(text, sizeof text, "%s", apps[i].name); /* a group's rows wear a small icon instead */
@@ -574,8 +576,13 @@ static void close_app(void)
 static void open_app(int i)
 {
     if (sh.style == MENU_LIST && group_owner(i)) { /* the list turns into the group */
+        bool app = sh.open >= 0; /* asked for from inside another app: that one ends, its screen goes after the fade */
+        close_app();
         group_enter(apps[i].id, 0);
-        if (lv_screen_active() != sh.menu_scr) show_menu(LV_SCREEN_LOAD_ANIM_FADE_IN);
+        if (lv_screen_active() != sh.menu_scr) {
+            layout();
+            go(sh.menu_scr, LV_SCREEN_LOAD_ANIM_FADE_IN, 250, app);
+        }
         return;
     }
     lv_obj_t *old = sh.open >= 0 ? sh.app_scr : NULL; /* jumping from one app straight into another */
