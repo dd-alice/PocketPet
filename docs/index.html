@@ -232,6 +232,11 @@ details p{margin:8px 0 0}
           <h3>Что Пип замечает</h3>
           <div class="toggles" id="feats"></div>
         </div>
+        <div class="card wide">
+          <h3>Приложения в меню</h3>
+          <p class="muted">Отключённые приложения не удаляются из прошивки. Их можно вернуть здесь в любой момент.</p>
+          <div class="toggles" id="apps"></div>
+        </div>
       </div>
     </section>
 
@@ -297,6 +302,12 @@ const FEATS = [
   [4, 'Зарядка = еда', 'на зарядке радуется и наедается'],
   [5, 'Изменение потребностей со временем', 'со временем меняются потребности Пипа'],
   [6, 'Громкие звуки', 'хлопок рядом его пугает'],
+];
+const APPS = [
+  [0, 'Часы'], [1, 'Пип'], [2, 'Quick QR'], [3, 'Шумомер'], [4, 'Бейдж'],
+  [5, 'Таймер'], [6, 'Секундомер'], [7, 'Фонарик'], [8, 'Игры'], [9, 'Стиль'],
+  [10, 'Уведомления'], [11, 'Музыка'], [12, 'Камера'], [13, 'Bluetooth'], [14, 'Пульт'],
+  [15, 'Шарик'], [16, 'Крестики-нолики'], [17, 'Шар-восьмёрка'], [18, 'Монетка'], [19, 'Кубик'], [20, 'Лабиринт'],
 ];
 if (!('serial' in navigator)) $('nobrowser').hidden = false;
 if (!('bluetooth' in navigator)) $('ble').hidden = true;
@@ -400,6 +411,8 @@ for (let i = 0; i < 4; i++) $('links').insertAdjacentHTML('beforeend',
   `<input type="url" placeholder="https://t.me/ник" maxlength="198" id="lu${i}" aria-label="Ссылка ${i + 1}"></div>`);
 for (const [f, name, note] of FEATS) $('feats').insertAdjacentHTML('beforeend',
   `<div class="toggle"><div>${name}<small>${note}</small></div><label class="switch"><input type="checkbox" id="f${f}" aria-label="${name}"><span></span></label></div>`);
+for (const [i, name] of APPS) $('apps').insertAdjacentHTML('beforeend',
+  `<div class="toggle"><div>${name}<small>Показывать в меню брелока</small></div><label class="switch"><input type="checkbox" id="a${i}" aria-label="Показывать: ${name}"><span></span></label></div>`);
 const clean = s => s.replace(/[|\n\r]/g, ' ').trim();
 const preview = () => {
   for (const id of ['first', 'last', 'org']) $('pv' + id[0].toUpperCase() + id.slice(1)).textContent = $(id).value || $(id).placeholder;
@@ -414,6 +427,8 @@ function fill() {
   $('eco').checked = !!cfg.eco;
   $('theme').value = cfg.theme; $('privacy').value = cfg.privacy;
   for (const [f] of FEATS) $('f' + f).checked = !!cfg.feat[f];
+  const appvis = cfg.appvis === undefined ? ((1<<0)|(1<<1)|(1<<3)|(1<<4)|(1<<8)|(1<<9)|(1<<13)|(1<<18)) : cfg.appvis;
+  for (const [i] of APPS) $('a' + i).checked = !!(appvis & (1 << i));
   $('ver').textContent = cfg.ver || '—';
   $('needlink').textContent = 'Изменения сохраняются в самом брелоке сразу.';
 }
@@ -429,6 +444,7 @@ $('eco').onchange = e => send('eco ' + (e.target.checked ? 1 : 0));
 $('theme').onchange = e => send('theme ' + e.target.value);
 $('privacy').onchange = e => send('privacy ' + e.target.value);
 $('feats').onchange = e => send(`feat ${e.target.id.slice(1)} ${e.target.checked ? 1 : 0}`);
+$('apps').onchange = e => send(`app ${e.target.id.slice(1)} ${e.target.checked ? 1 : 0}`);
 
 /* ---------- tabs ---------- */
 $('tabs').onclick = e => {
