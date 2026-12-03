@@ -1,0 +1,10 @@
+menu "PocketPet build options"
+
+config LV_USE_FREETYPE
+    bool "Enable LVGL FreeType support"
+    default n
+    help
+        Keep the LVGL FreeType optional dependency explicitly disabled.
+        This project uses compiled-in fonts and does not need FreeType.
+
+endmenu
