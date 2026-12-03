@@ -104,6 +104,7 @@ void settings_save(void)
     for (int f = 0; f < PIP_F_COUNT && f < 8; f++) feat |= (uint8_t)(pip_feature_on(f) << f);
     nvs_set_i16(h, "power", (int16_t)pip_power_after());
     nvs_set_u8(h, "feat", feat);
+    nvs_set_u32(h, "appvis", shell_app_visibility());
     nvs_set_u8(h, "bright", (uint8_t)bright);
     nvs_set_u8(h, "eco", pip_eco_on());
     nvs_set_i8(h, "privacy", (int8_t)phone_privacy());
@@ -125,10 +126,12 @@ static void settings_load(void)
     if (nvs_open("keypet", NVS_READONLY, &h) == ESP_OK) {
         int16_t power;
         uint8_t feat, b, eco;
+        uint32_t appvis;
         size_t n = sizeof profile;
         if (nvs_get_i16(h, "power", &power) == ESP_OK) pip_power(power);
         if (nvs_get_u8(h, "feat", &feat) == ESP_OK)
             for (int f = 0; f < PIP_F_COUNT && f < 8; f++) pip_feature(f, feat >> f & 1);
+        if (nvs_get_u32(h, "appvis", &appvis) == ESP_OK) shell_app_visibility_set(appvis);
         if (nvs_get_u8(h, "bright", &b) == ESP_OK) bright = b < 10 ? 10 : b > 100 ? 100 : b;
         if (nvs_get_u8(h, "eco", &eco) == ESP_OK) pip_eco(eco);
         if (nvs_get_blob(h, "profile", &profile, &n) != ESP_OK || n != sizeof profile) n = 0; /* a size of its own: the defaults stay */
