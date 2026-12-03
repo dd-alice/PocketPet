@@ -72,19 +72,20 @@ void shell_app_visibility_set(uint32_t mask)
     app_mask = mask & ((1u << app_total) - 1u);
     menu_rebuild();
     if (!sh.menu_scr) return; /* settings_load() runs before the LVGL menu is created */
-    if (sh.group && group_n == 0) group_leave();
-    else {
-        icons_stale = true;
-        if (sh.style != MENU_LIST) icons_build();
-        sh.n = sh.group ? group_n : menu_n;
-        if (sh.n < 1) sh.n = 1;
-        for (int i = 0; i < app_count; i++) lv_obj_add_flag(sh.icons[i], LV_OBJ_FLAG_HIDDEN);
-        if (sh.style != MENU_LIST) for (int i = 0; i < menu_n; i++) lv_obj_remove_flag(sh.icons[i], LV_OBJ_FLAG_HIDDEN);
-        sh.pos = fmaxf(0, fminf(sh.n - 1, sh.pos));
-        sh.pan_x = -sh.hx[0]; sh.pan_y = -sh.hy[0];
-        chrome_build();
-        layout();
-    }
+    bool owner_visible = false;
+    if (sh.group) for (int i = 0; i < app_count; i++)
+        if (app_visible(i) && !strcmp(apps[i].id, sh.group)) owner_visible = true;
+    if (sh.group && (!owner_visible || group_n == 0)) group_leave();
+    icons_stale = true;
+    if (sh.style != MENU_LIST) icons_build();
+    sh.n = sh.group ? group_n : menu_n;
+    if (sh.n < 1) sh.n = 1;
+    for (int i = 0; i < app_count; i++) lv_obj_add_flag(sh.icons[i], LV_OBJ_FLAG_HIDDEN);
+    if (sh.style != MENU_LIST) for (int i = 0; i < menu_n; i++) lv_obj_remove_flag(sh.icons[i], LV_OBJ_FLAG_HIDDEN);
+    sh.pos = fmaxf(0, fminf(sh.n - 1, sh.pos));
+    sh.pan_x = -sh.hx[0]; sh.pan_y = -sh.hy[0];
+    chrome_build();
+    layout();
 }
 static void icons_build(void) /* the honeycomb's and carousel's sprites: SDF art, slow, so only when needed */
 {
@@ -512,7 +513,10 @@ void shell_set_menu_style(int style)
     sh.vx = sh.vy = 0;
     if (style != MENU_LIST) icons_build();
     bool list = style == MENU_LIST;
-    if (!list && sh.group) sh.group = NULL, sh.lo = 0, sh.n = menu_n, sh.pos = sh.saved_pos; /* groups are the list's */
+    if (!list && sh.group) {
+        sh.group = NULL, sh.lo = 0, sh.n = menu_n, sh.pos = sh.saved_pos; /* groups are the list's */
+        chrome_build();
+    }
     for (int i = 0; i < app_count; i++) lv_obj_set_flag(sh.icons[i], LV_OBJ_FLAG_HIDDEN, true);
     if (!list) for (int i = 0; i < menu_n; i++) lv_obj_set_flag(sh.icons[i], LV_OBJ_FLAG_HIDDEN, false);
     for (int i = 0; i < app_total; i++) lv_obj_set_flag(sh.rows[i], LV_OBJ_FLAG_HIDDEN, !list);
