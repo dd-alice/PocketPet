@@ -106,6 +106,7 @@ typedef struct {
     float full_line, disgust_s;         /* fed over full_line: nauseous, and again within disgust_s: disgusted */
     float play_tired, play_bored;       /* play: refuses under this energy, can't wait under this fun */
     float rewake_min;                   /* woken again this soon after the last time: indignant */
+    float sneeze_s;                     /* seconds of Pip on the screen between sneezes of his own, about */
 } pet_tune_t;
 extern pet_tune_t pet_tune;
 typedef struct { const char *name; float *v; float min, max; } pet_knob_t;

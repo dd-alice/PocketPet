@@ -500,6 +500,32 @@ except ImportError:
 
 names = subprocess.run([sim, "--list"], check=True, capture_output=True, text=True).stdout.split()
 ok &= check(f"{len(names)} moods, all with a table entry", len(names) >= 40, names)
+# the sneeze: asked for, after a shake, after a breath, and of his own accord
+def whites(img, box):  # pixels of the words / the cloud inside a box
+    return sum(1 for y in range(box[1], box[3], 2) for x in range(box[0], box[2], 2) if img.getpixel((x, y)) > 70)
+words = (100, 40, 366, 90)
+img, st = run("0:H1 0.1:nsneeze", 2.1, "choo")
+ok &= check("sneeze: the words over his head", st["mood"] == "sneeze" and whites(img, words) > 60, (whites(img, words), st))
+img, st = run("0:H1 0.1:nsneeze", 3.9, "after_choo")
+ok &= check("sneeze: the words are gone once it is over", whites(img, words) == 0, (whites(img, words), st))
+_, st = run("0.3:S 1.3:S", 5.0)
+ok &= check("shaken: dizzy, then the dust makes him sneeze", st["reaction"] == "sneeze", st)
+_, st = run("0.3:S 1.3:S", 9.0)
+ok &= check("one sneeze, then back to himself", st["reaction"] != "sneeze" and st["mood"] != "sneeze", st)
+_, st = run("0.1:V35 0.5:Q 1.5:Q", 3.5)
+ok &= check("blown at: he sneezes once the breath is over", st["reaction"] == "sneeze", st)
+_, st = run("0.1:V35 0.5:Q", 5.0)
+ok &= check("still being blown at: no sneeze yet", st["reaction"] == "blown", st)
+_, st = run("0:Ksneeze_s=5", 6.0)
+ok &= check("left on the screen, he sneezes of his own accord", st["reaction"] == "sneeze", st)
+_, st = run("0:Ksneeze_s=5 0.2:oclock", 6.0)
+ok &= check("not while an app is in front of him", st["reaction"] != "sneeze", st)
+_, st = run("0:Ksneeze_s=5 0.2:a0,0,-1", 7.0)
+ok &= check("not face down asleep", st["reaction"] != "sneeze" and st["mood"] == "asleep", st)
+img, st = run("0:H1 0.1:ngloomy", 2.0, "cloud")
+row = [x for x in range(466) if 70 < img.getpixel((x, 126)) < 170]
+ok &= check("the rain cloud spans most of the screen", row and max(row) - min(row) > 350, row[:1] + row[-1:])
+
 for n in names:  # every mood shows up as itself and draws eyes (asleep is a thin line, still bright)
     img, st = run(f"0:n{n}", 2.0, "m")
     ok &= check(f"mood {n} renders", st["mood"] == n and eyes(img)[2] > 0, st)

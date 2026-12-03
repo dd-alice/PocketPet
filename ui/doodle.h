@@ -2,7 +2,7 @@
 #pragma once
 #include <stdint.h>
 
-void doodle_rain_cloud(uint32_t *px, int w, int h); /* dark rain cloud, about 170x80 */
+void doodle_rain_cloud(uint32_t *px, int w, int h); /* dark rain cloud, about 400x140 */
 
 /* App icons, about 150x150: a glass disc with a white symbol, a thin line drawing, or a mosaic of cells */
 enum { ICON_STYLE_GLASS, ICON_STYLE_OUTLINE, ICON_STYLE_BLOCKS };

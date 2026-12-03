@@ -16,5 +16,7 @@ enum {
     PIP_AMAZED, PIP_CHEEKY, PIP_CONTENT, PIP_COMFY,
     /* answers: a nod, a head shake */
     PIP_YES, PIP_NO,
+    /* a fit of its own, played over time (pip.c sneeze()) */
+    PIP_SNEEZE,
     PIP_MOOD_COUNT
 };

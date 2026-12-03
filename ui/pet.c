@@ -49,6 +49,7 @@ pet_tune_t pet_tune = {
     .meet_like = 50, .meet_shy = 0.3f, .meet_wary = 0.5f, .meet_rude = 2,
     .full_line = 0.85f, .disgust_s = 120, .play_tired = 0.15f, .play_bored = 0.3f,
     .rewake_min = 5,
+    .sneeze_s = 360,
 };
 
 #define K(n, lo, hi) {#n, &pet_tune.n, lo, hi}
@@ -62,6 +63,7 @@ const pet_knob_t pet_knobs[] = {
     K(loud_db, 50, 110), K(loud_jump, 5, 50), K(shock_db, 60, 120), K(flood_n, 2, 8), K(flood_s, 5, 120),
     K(furious, 2, 20), K(rage, 3, 25), K(swear, 4, 30), K(meet_like, -50, 150), K(meet_shy, 0, 1), K(meet_wary, 0, 1), K(meet_rude, 0, 6),
     K(full_line, 0.5f, 1), K(disgust_s, 10, 600), K(play_tired, 0, 0.5f), K(play_bored, 0, 1), K(rewake_min, 0, 30),
+    K(sneeze_s, 5, 3600),
 };
 #undef K
 const int pet_knob_count = sizeof pet_knobs / sizeof pet_knobs[0];

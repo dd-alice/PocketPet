@@ -53,6 +53,14 @@ enum { FX_NONE, FX_SWEAR, FX_RAIN };
 #define CAT_RAISE 24.0f
 #define NOSE_W 60
 #define NOSE_H 44
+#define CLOUD_W 400 /* almost the whole round screen */
+#define CLOUD_H 140
+/* the sneeze */
+#define SNEEZE_S 3.4f        /* the whole fit */
+#define SNEEZE_LOOP_S 4.2f   /* pinned from the debug page: again and again, with a calm moment between */
+#define SNEEZE_CHOO_S 1.7f
+#define SNEEZE_COOL_S 20.0f  /* shaking and blowing bring no second one sooner */
+#define RAIN_DROP_Y 34.0f    /* under the cloud the face sits lower */
 
 #define S(...) .s = {__VA_ARGS__}
 static const mood_def_t moods[PIP_MOOD_COUNT] = {
@@ -131,6 +139,8 @@ static const mood_def_t moods[PIP_MOOD_COUNT] = {
                          .look_rate = .1f, .look_amp = .1f, .nod = .13f},
     [PIP_NO]          = {"no", S(.w = 118, .h = 120, .roll = .04f, .lid = .2f, .tilt = .2f, .pw = .36f, .ph = .4f), .look_rate = .1f, .look_amp = .1f,
                          .wag = .2f},
+    /* played over time by sneeze() */
+    [PIP_SNEEZE]      = {"sneeze", S(.w = 107, .h = 184, .taper = -.05f, .pw = .3f, .ph = .32f)},
 };
 #undef S
 
@@ -191,7 +201,11 @@ static struct {
     float sx, sy; /* where the finger went down */
     float glance_x, glance_y, glance_left; /* something on screen worth a look, e.g. a notification */
     void (*on_swipe)(int dir);
-    lv_obj_t *nose;
+    lv_obj_t *nose, *sneeze_label;
+    float sneeze_t, sneeze_wait, sneeze_goal, sneeze_cool; /* into the fit; of sneeze_s passed, and needed for the next */
+    float sneeze_y, face_y, twitch;                         /* the head jerks: where to, where it is; the nose's shiver, px */
+    const char *sneeze_text, *sneeze_shown, *sneeze_after;  /* sneeze_after: the reaction a sneeze follows */
+    bool spray_now;
     int fx_shown;
     float spawn_t;
     float t, blink_t, next_blink, next_look, tgx, tgy, idle_roll, beat;
@@ -229,6 +243,7 @@ static int mood_voice(int mood)
     case PIP_DULL: return VOICE_DERP;
     case PIP_CURIOUS: case PIP_PUZZLED: case PIP_SUSPICIOUS: return VOICE_HM;
     case PIP_SWEARING: return VOICE_CENSOR;
+    case PIP_SNEEZE: return VOICE_SNEEZE;
     case PIP_SKEPTICAL: case PIP_CYNICAL: case PIP_DISGUSTED: case PIP_SMUG: case PIP_NO: return VOICE_HMPH;
     }
     return -1;
@@ -258,9 +273,11 @@ static void react(int mood, float secs, const char *name)
     s.react_left = secs;
     s.react_name = name;
     if (!fresh) return; /* petting refreshes the same reaction every frame */
+    if (mood == PIP_SNEEZE) s.sneeze_t = 0;
     static const struct { const char *name; int sound; } said[] = {
         {"yum", VOICE_NOM}, {"charging", VOICE_NOM}, {"blown", VOICE_OH}, {"too full", VOICE_BURP}, {"dislikes you", VOICE_HMPH}, {"time's up", VOICE_ALARM},
         {"fed up", VOICE_GROWL}, {"pet", VOICE_PURR}, {"meet", VOICE_HM}, {"face down", VOICE_YAWN}, {"won", VOICE_HAPPY}, {"lost", VOICE_SAD},
+        {"sneeze", VOICE_SNEEZE},
     };
     for (unsigned i = 0; i < sizeof said / sizeof said[0]; i++)
         if (!strcmp(name, said[i].name)) { say(said[i].sound); return; }
@@ -268,6 +285,15 @@ static void react(int mood, float secs, const char *name)
 }
 
 void pip_react(int mood, float secs, const char *name) { react(mood, secs, name); }
+
+/* a sneeze of his own, if he is in a state to: awake, seen, and not just after the last one */
+static void start_sneeze(void)
+{
+    if (s.pet.asleep || s.dark || s.imu.face_down || s.intro >= 0 || s.sneeze_cool > 0) return;
+    s.sneeze_cool = SNEEZE_COOL_S;
+    s.sneeze_wait = 0, s.sneeze_goal = frand(0.5f, 1.5f);
+    react(PIP_SNEEZE, SNEEZE_S, "sneeze");
+}
 void pip_on_swipe(void (*cb)(int dir)) { s.on_swipe = cb; }
 
 void pip_set_mood(int mood)
@@ -455,7 +481,7 @@ void pip_imu(float ax, float ay, float az, float dt)
     if ((ev & IMU_SHAKE) && !s.imu.face_down && !s.no_shakes && FEAT(PIP_F_SHAKE)) {
         pet_event(&s.pet, PET_SHAKE);
         if ((s.shakes += 1) >= 2.5f) { react(PIP_DULL, 40, "shaken silly"); s.shakes = 0; } /* about three in a row */
-        else react(PIP_DIZZY, 3.0f, "dizzy");
+        else react(PIP_DIZZY, 3.0f, "dizzy"), s.sneeze_after = "dizzy"; /* it raised the dust */
     }
     if (ev & IMU_STEP) pet_event(&s.pet, PET_STEP);
 }
@@ -473,6 +499,9 @@ typedef struct { lv_obj_t *o; float x, y, vx, vy, life, max; } part_t;
 #define N_SWEAR 2
 #define N_DROPS 28
 static part_t swear[N_SWEAR], drops[N_DROPS];
+#define N_SPRAY 18
+static part_t spray[N_SPRAY];
+LV_FONT_DECLARE(font_instr_40); /* Cyrillic capitals, whatever the theme */
 
 static part_t *free_part(part_t *pool, int n)
 {
@@ -535,12 +564,12 @@ static void effects(int fx, float dt)
     }
     if (fx == FX_RAIN && s.spawn_t <= 0 && (p = free_part(drops, N_DROPS))) {
         float cx = lv_obj_get_x(s.rain_cloud);
-        launch(p, cx + frand(30, 140), 92, -25, frand(300, 360), 1.0f);
+        launch(p, cx + frand(50, 380), 148, -25, frand(300, 360), 0.8f);
         s.spawn_t = frand(0.03f, 0.08f);
     }
     animate(swear, N_SWEAR, dt);
     animate(drops, N_DROPS, dt);
-    lv_obj_set_pos(s.rain_cloud, SCR / 2 - 85 + (int32_t)(sinf(s.t * 0.7f) * 10), 26); /* the cloud drifts a little */
+    lv_obj_set_pos(s.rain_cloud, SCR / 2 - CLOUD_W / 2 + (int32_t)(sinf(s.t * 0.7f) * 8), 34); /* the cloud drifts a little */
 }
 
 static void step(float dt, const mood_def_t *m, bool dizzy)
@@ -592,6 +621,52 @@ static void power(float dt)
     }
 }
 
+/* "A... A-A... CHOO!" and a sniff, t seconds in: the face to wear, and what moves besides the eyes */
+static const mood_def_t *sneeze(float before, float t)
+{
+    static mood_def_t m;
+    m = moods[PIP_NEUTRAL];
+    m.look_rate = m.look_amp = 0.05f, m.blink = 0.01f;
+    if (t < 0.8f) { /* something tickles */
+        m.s.lid = 0.14f, m.s.tilt = -0.12f, m.gy = -0.2f;
+        s.sneeze_text = "А…", s.sneeze_y = -6, s.twitch = 2.5f;
+    } else if (t < SNEEZE_CHOO_S) { /* a deep breath in */
+        m.s.lid = 0.27f, m.s.tilt = -0.2f, m.s.h = 196, m.gy = -0.3f, m.tremble = 0.7f;
+        s.sneeze_text = "А-А…", s.sneeze_y = -14, s.twitch = 5;
+    } else if (t < 2.4f) { /* CHOO: eyes screwed up, the head thrown down */
+        m = moods[PIP_OUCH];
+        m.s.w = 140, m.s.h = 42, m.s.roll = 0.42f, m.tremble = t < SNEEZE_CHOO_S + 0.25f ? 5 : 1, m.blink = 0.01f;
+        s.sneeze_text = "АПЧХИ!", s.sneeze_y = t < SNEEZE_CHOO_S + 0.2f ? 38 : 24;
+        if (before < SNEEZE_CHOO_S) s.squash.v -= 7, s.spray_now = true;
+    } else if (t < SNEEZE_S) { /* a sniff */
+        m.s.lid = 0.24f, m.s.tilt = -0.2f, m.s.wet = 1, m.gy = 0.35f, m.blush = 0.7f;
+        s.twitch = t > 2.5f && t < 2.95f ? 3 : 0;
+    }
+    return &m;
+}
+
+/* the head's jerks, the nose's shiver, the spray and the words */
+static void sneeze_effects(float dt, float nose_x, float nose_y, float jx, float jy)
+{
+    float tw = s.twitch;
+    lv_obj_set_pos(s.nose, (int)lroundf(nose_x + sinf(s.t * 38) * tw) - NOSE_W / 2,
+                   (int)lroundf(fminf(nose_y, 390) - fabsf(sinf(s.t * 19)) * tw) - NOSE_H / 2);
+    if (s.spray_now) {
+        s.spray_now = false;
+        for (int i = 0; i < N_SPRAY && !s.dark; i++) {
+            float a = frand(0.15f, 2.99f), v = frand(150, 430);
+            launch(&spray[i], nose_x + cosf(a) * 24, fminf(nose_y, 390) + sinf(a) * 12, cosf(a) * v, sinf(a) * v * 0.55f, frand(0.4f, 0.75f));
+        }
+    }
+    animate(spray, N_SPRAY, s.dark ? 10 : dt);
+    const char *text = s.dark ? NULL : s.sneeze_text;
+    if (text != s.sneeze_shown) {
+        s.sneeze_shown = text;
+        lv_label_set_text(s.sneeze_label, text ? text : "");
+    }
+    if (text) lv_obj_align(s.sneeze_label, LV_ALIGN_TOP_MID, (int)(jx * 3), 44 + (int)(jy * 3));
+}
+
 static void update(float dt)
 {
     power(dt);
@@ -610,7 +685,8 @@ static void update(float dt)
     hush = voice_busy() ? 0 : hush + dt;
     bool ears = hush > 0.4f;
     if (!ears) s.bang_wait = 0;
-    if (ears && mic_blowing() && HEARS(PIP_F_BLOW) && !s.pet.asleep) react(PIP_OUCH, 0.6f, "blown"); /* someone blows on him: he screws his eyes up */
+    if (ears && mic_blowing() && HEARS(PIP_F_BLOW) && !s.pet.asleep)
+        react(PIP_OUCH, 0.6f, "blown"), s.sneeze_after = "blown"; /* someone blows on him: he screws his eyes up */
     if (!mic_on()) s.mic_t = 0; /* switched off and on again: the room's level is learnt anew */
     if (mic_on() && HEARS(PIP_F_NOISE)) { /* a bang: far over the room's level, all at once */
         float db = mic_db();
@@ -627,8 +703,17 @@ static void update(float dt)
     }
     s.greet_t -= dt;
     if (s.dark_in > 0 && (s.dark_in -= dt) <= 0) s.dark = true;
+    s.sneeze_cool -= dt;
+    /* of his own accord, now and then: counted only while he is there to be seen */
+    if (s.react_mood < 0 && s.auto_mood && !s.dark && !s.touching && !s.pet.asleep && lv_obj_get_screen(s.canvas) == lv_screen_active()) {
+        if ((s.sneeze_wait += dt / pet_tune.sneeze_s) >= s.sneeze_goal) start_sneeze();
+    }
     if (s.react_mood >= 0 && (s.react_left -= dt) <= 0) {
+        if (!strcmp(s.react_name, "blown") && mic_blowing() && HEARS(PIP_F_BLOW)) { s.react_left = 0.2f; goto reacted; } /* not before the breath is over */
+        bool tickled = s.sneeze_after && !strcmp(s.react_name, s.sneeze_after) && !s.meet_pending;
+        s.sneeze_after = NULL;
         s.react_mood = -1;
+        if (tickled) start_sneeze();
         if (s.meet_pending) {
             s.meet_pending = false;
             static const char *const said[PIP_MOOD_COUNT] = {[PIP_LOVE] = "likes you", [PIP_SHY] = "shy", [PIP_SUSPICIOUS] = "wary",
@@ -637,6 +722,7 @@ static void update(float dt)
             react(r, 3.0f, said[r]);
         }
     }
+reacted:;
     int mood = s.react_mood >= 0 ? s.react_mood : s.mood;
     if (mood != s.shown) {
         /* his own mood swings get a comment now and then, not every time */
@@ -646,6 +732,13 @@ static void update(float dt)
         s.squash.v -= 3.0f; /* anticipation: squash first, the spring overshoots into a stretch */
     }
     const mood_def_t *m = &moods[mood];
+    s.sneeze_text = NULL, s.sneeze_y = 0, s.twitch = 0;
+    if (mood == PIP_SNEEZE) {
+        float before = s.sneeze_t;
+        s.sneeze_t += dt;
+        if (s.react_mood < 0) s.sneeze_t = fmodf(s.sneeze_t, SNEEZE_LOOP_S);
+        m = sneeze(before, s.sneeze_t);
+    } else s.sneeze_t = 0;
     /* waking up after power-on: out of black, sleepy and lopsided, a shake, then off he goes */
     static mood_def_t wake;
     if (s.intro >= 0) {
@@ -728,6 +821,8 @@ static void update(float dt)
     float open = fmaxf(s.open.x, 0) * (1 - shut), sq = s.squash.x;
     float trem = fmaxf(s.tremble.x, 0), jx = frand(-1, 1) * trem, jy = frand(-1, 1) * trem;
     float nose_x = 0, nose_y = 0;
+    float to_y = s.sneeze_y + (m->fx == FX_RAIN ? RAIN_DROP_Y : 0);
+    s.face_y += (to_y - s.face_y) * fminf(1, dt * (s.sneeze_y > 0 ? 30 : 7)); /* thrown down fast, back at leisure */
     for (int i = 0; i < 2; i++) {
         float side = i ? 1.0f : -1.0f;
         shape_t cur;
@@ -745,7 +840,7 @@ static void update(float dt)
         e->depth = sh->w * k * 0.5f; /* flatter discs foreshorten more when turned away */
         y0 += (sh->h * k - e->h) * 0.25f; /* closing settles toward the lower half */
         e->x = cx + x0 * cosf(hr) - y0 * sinf(hr) + jx + frand(-0.3f, 0.3f) * trem;
-        e->y = cy + x0 * sinf(hr) + y0 * cosf(hr) + jy + frand(-0.3f, 0.3f) * trem;
+        e->y = cy + s.face_y + x0 * sinf(hr) + y0 * cosf(hr) + jy + frand(-0.3f, 0.3f) * trem;
         e->yaw = hy + side * SPREAD * 0.5f;
         e->pitch = hp;
         e->roll = hr - side * sh->roll;
@@ -784,7 +879,7 @@ static void update(float dt)
                                                  (uint8_t)(fminf(fmaxf(s.tint[2].x, 0), 1) * 255)));
     s.face.blush = fmaxf(s.blush.x, 0);
     lv_obj_set_flag(s.nose, LV_OBJ_FLAG_HIDDEN, s.dark || (s.intro >= 0 && s.intro < 0.8f));
-    lv_obj_set_pos(s.nose, (int)lroundf(nose_x) - NOSE_W / 2, (int)lroundf(fminf(nose_y, 390)) - NOSE_H / 2);
+    sneeze_effects(dt, nose_x, nose_y, jx, jy);
     /* the screen is dark: no rain, no bobbing "?" - they would keep LVGL drawing for nobody */
     effects(s.dark ? FX_NONE : m->fx, dt);
     const char *text = s.dark ? NULL : m->text;
@@ -1107,6 +1202,7 @@ void pip_create(lv_obj_t *parent)
     lv_obj_add_event_cb(s.canvas, touch_cb, LV_EVENT_PRESSING, NULL);
     lv_obj_add_event_cb(s.canvas, touch_cb, LV_EVENT_RELEASED, NULL);
     lv_obj_add_event_cb(s.canvas, touch_cb, LV_EVENT_PRESS_LOST, NULL);
+    lv_obj_remove_flag(parent, LV_OBJ_FLAG_SCROLLABLE); /* flying drops must not grow a scrollbar */
     nose_create(parent);
     dev_create(parent); /* over the canvas */
 
@@ -1124,7 +1220,7 @@ void pip_create(lv_obj_t *parent)
     s.face.water_color = 0xAEDF; /* #A8D8FF */
     s.wink_t = -1;
 
-    s.rain_cloud = sprite(parent, 170, 80, doodle_rain_cloud);
+    s.rain_cloud = sprite(parent, CLOUD_W, CLOUD_H, doodle_rain_cloud);
     for (int i = 0; i < N_DROPS; i++) {
         lv_obj_t *d = drops[i].o = lv_obj_create(parent);
         lv_obj_remove_style_all(d);
@@ -1142,6 +1238,21 @@ void pip_create(lv_obj_t *parent)
         lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
     }
 
+    for (int i = 0; i < N_SPRAY; i++) {
+        lv_obj_t *d = spray[i].o = lv_obj_create(parent);
+        lv_obj_remove_style_all(d);
+        lv_obj_set_size(d, 6 + i % 3 * 3, 6 + i % 3 * 3);
+        lv_obj_set_style_radius(d, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_opa(d, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(d, lv_color_hex(0xA8D8FF), 0);
+        lv_obj_add_flag(d, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(d, LV_OBJ_FLAG_CLICKABLE);
+    }
+    s.sneeze_label = lv_label_create(parent);
+    lv_obj_set_style_text_font(s.sneeze_label, &font_instr_40, 0);
+    lv_obj_set_style_text_color(s.sneeze_label, lv_color_white(), 0);
+    lv_label_set_text(s.sneeze_label, "");
+    s.sneeze_goal = 1; /* the first one after about sneeze_s; no dice thrown here, the next ones are random */
     s.text = lv_label_create(parent);
     lv_obj_set_style_text_font(s.text, &lv_font_montserrat_48, 0);
     lv_label_set_text(s.text, "");

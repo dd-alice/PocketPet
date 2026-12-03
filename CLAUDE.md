@@ -68,7 +68,11 @@ fright, notification flood, sulking…) → a need under its line (near-equal ne
 urge's other face) → tired night → a situation (just woke, walking, charging) → the day's palette by valence, calmer
 in the evening, weighted, never the same twice running). `pet_settle()` remembers what it showed (palette hysteresis,
 how long an urge has held). Every threshold is a knob in `pet_tune`, named in `pet_knobs[]` (debug `set`, pipsim
-`K<name>=<v>`). Reactions (`react()`) override it for seconds. Touch, IMU (`imu.c`: tilt, shake, face-down, upside
+`K<name>=<v>`). Reactions (`react()`) override it for seconds.
+`PIP_SNEEZE` is the one mood played over time (`sneeze()` in pip.c: "А… А-А… АПЧХИ!" and a sniff, 3.4 s; the voice
+`VOICE_SNEEZE` is timed to it). It comes of its own about every `sneeze_s` seconds of Pip on the screen, after a shake's
+dizziness and once someone stops blowing at him (at most one in 20 s from those). The rain cloud is 400 px wide and the
+face sits lower under it. Touch, IMU (`imu.c`: tilt, shake, face-down, upside
 down, free fall, steps), mic (`mic.c`: dB, blowing; a bang in `pip.c`), battery, the phone (`pip_phone`, `pip_note`),
 games (`pip_game`), `pip_seen()` and `pip_wake_up()` (power-on intro) feed it. `pip_feature()` switches inputs off.
 Left alone for `pip_power()` seconds (default 30; touch, buttons, lifting him, notifications count) the screen dims, then sleeps; apps with `.awake` hold it on. Face down for 1 s the screen sleeps (`pip_display_on()`: main.c turns the panel off, pip.c stops drawing, pipsim
