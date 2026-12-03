@@ -347,8 +347,7 @@ static struct {
 } pw = {.after = 30};
 void pip_power(int seconds) { pw.after = seconds < 0 ? 0 : seconds, pw.idle = 0; }
 int pip_power_after(void) { return pw.after; }
-void pip_hold_awake(bool on) { pw.hold = on; }
-int pip_display_level(void) { return s.dark ? 0 : pw.dim ? 25 : 100; }
+void pip_hold_awake(bool on) { pw.hold = on; }int pip_display_level(void) { return s.dark ? 0 : pw.dim ? 25 : 100; }
 
 static void light_up(void)
 {
@@ -547,9 +546,9 @@ static void step(float dt, const mood_def_t *m, bool dizzy)
     spring(&s.open, 1 - m->closed, 30, 1.0f, dt);
     spring(&s.squash, 0, 300, 0.25f, dt);
     spring(&s.dizzy, dizzy, 20, 1.0f, dt);
-    uint32_t tint = m->tint ? m->tint : 0xD98BFF;
+    uint32_t tint = m->tint ? m->tint : 0xFFFFFF;
     for (int c = 0; c < 3; c++) spring(&s.tint[c], ((tint >> (16 - 8 * c)) & 255) / 255.0f, 20, 1.0f, dt);
-    spring(&s.blush, m->blush, 20, 1.0f, dt);
+    spring(&s.blush, fmaxf(m->blush, 0.30f), 20, 1.0f, dt);
     spring(&s.tremble, m->tremble, 20, 1.0f, dt);
     spring(&s.nod, m->nod, 20, 1.0f, dt);
     spring(&s.wag, m->wag, 20, 1.0f, dt);
@@ -697,8 +696,7 @@ static void update(float dt)
         s.tgy = ny;
         s.idle_roll = lv_rand(0, 100) < 25 ? frand(-0.12f, 0.12f) : 0; /* curious head tilt now and then */
         s.next_look = frand(0.5f, 2.2f) / rate;
-    }
-    if (awake && rate >= 0.2f && (s.next_micro -= dt) <= 0) {
+    }    if (awake && rate >= 0.2f && (s.next_micro -= dt) <= 0) {
         s.micro_x = frand(-0.08f, 0.08f);
         s.micro_y = frand(-0.06f, 0.06f);
         s.next_micro = frand(0.15f, 0.5f);
@@ -751,7 +749,7 @@ static void update(float dt)
         e->ph = sh->ph;
         e->square = sh->square;
         e->heart = sh->heart;
-        e->glint = sh->glint;
+        e->glint = 1.0f;
         e->spiral = sh->spiral;
         e->veins = sh->veins;
         e->wet = sh->wet;
@@ -1047,8 +1045,7 @@ void pip_create(lv_obj_t *parent)
     lv_obj_add_flag(s.canvas, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(s.canvas, touch_cb, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(s.canvas, touch_cb, LV_EVENT_PRESSING, NULL);
-    lv_obj_add_event_cb(s.canvas, touch_cb, LV_EVENT_RELEASED, NULL);
-    lv_obj_add_event_cb(s.canvas, touch_cb, LV_EVENT_PRESS_LOST, NULL);
+    lv_obj_add_event_cb(s.canvas, touch_cb, LV_EVENT_RELEASED, NULL);    lv_obj_add_event_cb(s.canvas, touch_cb, LV_EVENT_PRESS_LOST, NULL);
     dev_create(parent); /* over the canvas */
 
     s.face.color = 0xFFFF;
