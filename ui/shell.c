@@ -52,6 +52,8 @@ static struct {
 static uint32_t app_mask = (1u<<0)|(1u<<1)|(1u<<3)|(1u<<4)|(1u<<8)|(1u<<9)|(1u<<13)|(1u<<18);
 static int menu_ids[24], menu_n;
 static int group_ids[24], group_n;
+static bool icons_stale = true;
+static void icons_build(void);
 static bool app_visible(int i) { return i >= 0 && i < app_total && (app_mask & (1u << i)); }
 static void menu_rebuild(void)
 {
@@ -84,7 +86,6 @@ void shell_app_visibility_set(uint32_t mask)
 static void layout(void);
 static void chrome_build(void);
 static void group_leave(void);
-static bool icons_stale = true;
 static void icons_build(void) /* the honeycomb's and carousel's sprites: SDF art, slow, so only when needed */
 {
     if (!icons_stale) return;
