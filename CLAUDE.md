@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 KeyPet: firmware for a Waveshare ESP32-S3-Touch-AMOLED-1.75C keychain (466×466 round AMOLED, CO5300 over QSPI,
 CST9217 touch, QMI8658 accelerometer, AXP2101 power, ES8311 speaker, ES7210 mics, 8 MB PSRAM, 32 MB flash).
-The character is **Pip** (white eyes, moods driven by a tamagotchi model), plus a menu of apps and an iPhone link
+The character is **Pip** (a cat face: white eyes with emerald slit pupils and a nose, moods driven by a tamagotchi model), plus a menu of apps and an iPhone link
 over BLE. The owner speaks Russian: UI text, commit messages and replies are in Russian.
 
 ## Three targets, one UI

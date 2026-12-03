@@ -47,13 +47,20 @@ typedef struct {
 
 enum { FX_NONE, FX_SWEAR, FX_RAIN };
 
+/* the cat face: eyes this much smaller, closer and higher than Pip's own */
+#define CAT_SIZE 0.72f
+#define CAT_NEAR 0.86f
+#define CAT_RAISE 24.0f
+#define NOSE_W 60
+#define NOSE_H 44
+
 #define S(...) .s = {__VA_ARGS__}
 static const mood_def_t moods[PIP_MOOD_COUNT] = {
-    [PIP_NEUTRAL]     = {.name = "neutral"},
+    [PIP_NEUTRAL]     = {"neutral", S(.w = 107, .h = 184, .taper = -.05f, .pw = .3f, .ph = .32f)}, /* calm: tall cat eyes */
     [PIP_HAPPY]       = {"happy", S(.w = 118, .h = 124, .roll = -.06f, .taper = -.1f, .smile = .42f, .pw = .36f, .ph = .38f), .gy = -.8f, .head_roll = .12f},
     [PIP_SAD]         = {"sad", S(.w = 112, .h = 126, .roll = -.14f, .taper = .15f, .lid = .22f, .tilt = -.35f, .pw = .52f, .ph = .56f), .gy = .55f, .head_roll = -.1f, .slow = .3f},
     [PIP_ANGRY]       = {"angry", S(.w = 114, .h = 114, .roll = .16f, .taper = .3f, .lid = .3f, .tilt = .45f, .pw = .2f, .ph = .4f), .gy = .1f},
-    [PIP_SURPRISED]   = {"surprised", S(.w = 124, .h = 160, .taper = -.05f, .pw = .24f, .ph = .26f), .gy = -.1f, .look_rate = 2},
+    [PIP_SURPRISED]   = {"surprised", S(.w = 128, .h = 196, .taper = -.05f, .pw = .24f, .ph = .26f), .gy = -.1f, .look_rate = 2},
     [PIP_SLEEPY]      = {"sleepy", S(.w = 122, .h = 124, .lid = .5f, .tilt = -.05f, .pw = .44f, .ph = .44f), .gy = .45f, .head_roll = .08f, .slow = .5f, .blink = 1.6f},
     [PIP_ASLEEP]      = {"asleep", S(.w = 122, .h = 124, .pw = .44f, .ph = .44f), .closed = 1, .gy = .4f, .head_roll = .1f},
     [PIP_SKEPTICAL]   = {"skeptical", S(.w = 128, .h = 76, .roll = .04f, .lid = .08f, .pw = .52f, .ph = .3f), .lid_asym = .28f, .head_roll = -.06f},
@@ -184,6 +191,7 @@ static struct {
     float sx, sy; /* where the finger went down */
     float glance_x, glance_y, glance_left; /* something on screen worth a look, e.g. a notification */
     void (*on_swipe)(int dir);
+    lv_obj_t *nose;
     int fx_shown;
     float spawn_t;
     float t, blink_t, next_blink, next_look, tgx, tgy, idle_roll, beat;
@@ -719,6 +727,7 @@ static void update(float dt)
     float hy = s.head_yaw.x + s.wag.x * swing, hp = s.head_pitch.x + s.nod.x * swing, hr = s.head_roll.x;
     float open = fmaxf(s.open.x, 0) * (1 - shut), sq = s.squash.x;
     float trem = fmaxf(s.tremble.x, 0), jx = frand(-1, 1) * trem, jy = frand(-1, 1) * trem;
+    float nose_x = 0, nose_y = 0;
     for (int i = 0; i < 2; i++) {
         float side = i ? 1.0f : -1.0f;
         shape_t cur;
@@ -730,6 +739,7 @@ static void update(float dt)
         float x0 = HEAD_R * sinf(phi), y0 = 240.0f * sinf(hp);
 
         if (i) k *= 1 + m->size_asym;
+        k *= CAT_SIZE, x0 *= CAT_NEAR, y0 -= CAT_RAISE; /* small eyes: room for a nose under them */
         e->w = sh->w * k * (1 + 0.12f * (1 - open)) * (1 - 0.5f * sq);
         e->h = sh->h * k * open * (1 + sq) * (i ? 1 - 0.95f * wink : 1);
         e->depth = sh->w * k * 0.5f; /* flatter discs foreshorten more when turned away */
@@ -757,13 +767,24 @@ static void update(float dt)
         e->wet = sh->wet;
         e->wobble = 0.022f * fminf(e->w, e->h) * 0.5f;
         e->wob_t = s.t + i * 7.3f;
-
+        /* a cat: wider than tall by a little, outer corners up, a narrow pointed pupil (hearts and spirals keep theirs) */
+        e->slit = 1 - fminf(1, fmaxf(0, fmaxf(sh->heart, sh->spiral) * 3));
+        e->pw *= 1 - 0.38f * e->slit, e->ph *= 1 + 0.75f * e->slit;
+        e->square *= 1 - e->slit;
+        e->roll -= side * 0.30f;
+        e->w *= 1.08f, e->h *= 0.84f, e->taper *= 0.3f;
+        e->lid += 0.07f, e->tilt -= side * 0.06f;
+        /* where the nose goes: under the eyes as they are when open, so a blink does not move it */
+        float full = sh->h * k * 0.84f;
+        nose_x += e->x * 0.5f, nose_y += (e->y - (sh->h * k - e->h / 0.84f) * 0.25f + full * 0.5f + 38) * 0.5f;
     }
 
     s.face.color = lv_color_to_u16(lv_color_make((uint8_t)(fminf(fmaxf(s.tint[0].x, 0), 1) * 255),
                                                  (uint8_t)(fminf(fmaxf(s.tint[1].x, 0), 1) * 255),
                                                  (uint8_t)(fminf(fmaxf(s.tint[2].x, 0), 1) * 255)));
     s.face.blush = fmaxf(s.blush.x, 0);
+    lv_obj_set_flag(s.nose, LV_OBJ_FLAG_HIDDEN, s.dark || (s.intro >= 0 && s.intro < 0.8f));
+    lv_obj_set_pos(s.nose, (int)lroundf(nose_x) - NOSE_W / 2, (int)lroundf(fminf(nose_y, 390)) - NOSE_H / 2);
     /* the screen is dark: no rain, no bobbing "?" - they would keep LVGL drawing for nobody */
     effects(s.dark ? FX_NONE : m->fx, dt);
     const char *text = s.dark ? NULL : m->text;
@@ -1025,6 +1046,43 @@ static void touch_cb(lv_event_t *e)
     }
 }
 
+/* The nose: a soft upside-down triangle with a catchlight, drawn once into an image that follows the eyes */
+static float nose_sdf(float x, float y) /* around the image's centre; negative inside, px */
+{
+    static const float v[3][2] = {{-22, -8}, {22, -8}, {0, 14}};
+    float d = 1e9f;
+    bool in = true;
+    for (int i = 0; i < 3; i++) {
+        const float *a = v[i], *b = v[(i + 1) % 3];
+        float ex = b[0] - a[0], ey = b[1] - a[1], px = x - a[0], py = y - a[1];
+        float t = fminf(1, fmaxf(0, (px * ex + py * ey) / (ex * ex + ey * ey)));
+        d = fminf(d, hypotf(px - ex * t, py - ey * t));
+        if (ex * py - ey * px < 0) in = false;
+    }
+    return (in ? -d : d) - 6; /* rounded corners */
+}
+
+static void nose_create(lv_obj_t *parent)
+{
+    lv_draw_buf_t *img = lv_draw_buf_create(NOSE_W, NOSE_H, LV_COLOR_FORMAT_ARGB8888, 0);
+    LV_ASSERT_MALLOC(img);
+    for (int y = 0; y < NOSE_H; y++) {
+        uint8_t *row = img->data + y * img->header.stride;
+        for (int x = 0; x < NOSE_W; x++) {
+            float u = x + 0.5f - NOSE_W / 2, v = y + 0.5f - NOSE_H / 2;
+            float a = fminf(1, fmaxf(0, 0.5f - nose_sdf(u, v)));
+            float g = fminf(1, fmaxf(0, 0.5f - (hypotf((u + 8) / 5, (v + 6) / 3) - 1) * 3)); /* the catchlight */
+            row[x * 4 + 0] = (uint8_t)(97 + (200 - 97) * g); /* B, G, R, A: #C40361, the light #F496C8 */
+            row[x * 4 + 1] = (uint8_t)(3 + (150 - 3) * g);
+            row[x * 4 + 2] = (uint8_t)(196 + (244 - 196) * g);
+            row[x * 4 + 3] = (uint8_t)(a * 255);
+        }
+    }
+    s.nose = lv_image_create(parent);
+    lv_image_set_src(s.nose, img);
+    lv_obj_remove_flag(s.nose, LV_OBJ_FLAG_CLICKABLE);
+}
+
 void pip_create(lv_obj_t *parent)
 {
     lv_obj_set_style_bg_color(parent, lv_color_black(), 0);
@@ -1049,10 +1107,11 @@ void pip_create(lv_obj_t *parent)
     lv_obj_add_event_cb(s.canvas, touch_cb, LV_EVENT_PRESSING, NULL);
     lv_obj_add_event_cb(s.canvas, touch_cb, LV_EVENT_RELEASED, NULL);
     lv_obj_add_event_cb(s.canvas, touch_cb, LV_EVENT_PRESS_LOST, NULL);
+    nose_create(parent);
     dev_create(parent); /* over the canvas */
 
     s.face.color = 0xFFFF;
-    s.face.pupil_color = 0x8810; /* #8C0286: well above black, so a pupil at the rim still reads on AMOLED */
+    s.face.pupil_color = 0x04AD; /* #059669, emerald: well above black, so a pupil at the rim still reads on AMOLED */
     s.face.heart_color = 0xC00C; /* #C40361 */
     s.face.shading = 0; /* flat whites: the soft shadow crescent cost a third of the ESP32 frame */
     s.face.blush_color = 0xC00C; /* #C40361 */

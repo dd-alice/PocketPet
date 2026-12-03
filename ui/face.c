@@ -98,6 +98,13 @@ static float rbox(float x, float y, float hw, float hh, float r)
     return sqrt_fast(ox * ox + oy * oy) + mn(mx(qx, qy), 0) - r;
 }
 
+/* A cat's pupil: where two circles of radius r, centred d to either side, overlap */
+static inline float lens(float x, float y, float r, float d)
+{
+    float a = fabsf(x) + d;
+    return sqrt_fast(a * a + y * y) - r;
+}
+
 /* Heart SDF (Inigo Quilez), y up, tip at the origin, about 1 tall */
 static inline float heart(float x, float y)
 {
@@ -126,6 +133,7 @@ typedef struct {
     float dd, shx, shy, soft, w2c, w2s, w3c, w3s, w5c, w5s;
     v3 g, t1, t2;
     float pw, ph, prr, hm, hs, inv_hs;
+    float slit, lens_r, lens_d; /* the cat's pupil: two circles' arcs, their radius and offset */
     uint16_t pupil_color;
     float lid, smile, lid_y, lid_n, cut_r, cut_y, taper, grad_hint, inv_ext_y, inv_dd;
     float in_k, lit1_k, lit0_k; /* squared distance thresholds for the fast paths */
@@ -171,6 +179,8 @@ static void eye_prepare(const face_t *f, const eye_t *e, int w, int h, eye_setup
     uint16_t pupil_color = mix565(f->pupil_color, f->heart_color, hm);
     s->g = g, s->t1 = t1, s->t2 = t2, s->pw = pw, s->ph = ph, s->prr = prr, s->hm = hm, s->hs = hs, s->inv_hs = 1.0f / hs;
     s->pupil_color = pupil_color;
+    float lw = mn(pw, ph * 0.98f), lr = (ph * ph + lw * lw) / (2 * lw); /* divided here, once: not per pixel */
+    s->slit = clamp01(e->slit), s->lens_r = lr, s->lens_d = lr - lw;
 
     /* 2D cuts in the eye's rolled frame, px */
     /* dead zone: a spring settling around 0 must not shave a few pixels off the eye */
@@ -235,9 +245,10 @@ static inline bool pupil_at(const eye_t *e, const eye_setup_t *s, float X, float
     if (dot(p, s->g) <= 0) return false;
     float ps = dot(p, s->t1), pt = dot(p, s->t2);
     *pd = rbox(ps, pt, s->pw, s->ph, s->prr);
+    if (s->slit > 0) *pd += (lens(ps, pt, s->lens_r, s->lens_d) - *pd) * s->slit; /* as eye_rows has it */
     if (s->hm > 0) *pd += (heart(ps * s->inv_hs, -pt * s->inv_hs + 0.5f) * s->hs - *pd) * s->hm; /* as eye_rows has it */
     if (e->glint > 0) {
-        float m = mn(s->pw, s->ph) * clamp01(e->glint), ax1 = ps + 0.35f * s->pw, ay1 = pt + 0.38f * s->ph, ax2 = ps - 0.30f * s->pw, ay2 = pt - 0.32f * s->ph;
+        float m = mn(s->pw, s->ph) * (1 + 0.7f * s->slit) * clamp01(e->glint), ax1 = ps + 0.35f * s->pw, ay1 = pt + 0.38f * s->ph, ax2 = ps - 0.30f * s->pw, ay2 = pt - 0.32f * s->ph;
         *gd = mn(sqrt_fast(ax1 * ax1 + ay1 * ay1) - 0.32f * m, sqrt_fast(ax2 * ax2 + ay2 * ay2) - 0.14f * m);
     }
     return true;
@@ -443,6 +454,7 @@ FACE_HOT static void eye_rows(const face_t *f, const eye_t *e, const eye_setup_t
             if (real) {
                 ps = dot(p, t1), pt = dot(p, t2);
                 pd = rbox(ps, pt, pw, ph, prr);
+                if (s->slit > 0) pd += (lens(ps, pt, s->lens_r, s->lens_d) - pd) * s->slit;
                 if (hm > 0) pd += (heart(ps * inv_hs, -pt * inv_hs + 0.5f) * hs - pd) * hm;
             }
             float gl = isnan(left) ? NAN : pd - left, gu = isnan(prev_row[i]) ? NAN : pd - prev_row[i];
@@ -465,7 +477,7 @@ FACE_HOT static void eye_rows(const face_t *f, const eye_t *e, const eye_setup_t
                 pc *= 1 - clamp01(e->spiral) * clamp01(0.5f + st * 2.5f) * clamp01(rr_ * 3);
             }
             if (pc > 0 && e->glint > 0) { /* catchlights stay up-left, toward the light */
-                float m = mn(pw, ph) * clamp01(e->glint), ax1 = ps + 0.35f * pw, ay1 = pt + 0.38f * ph, ax2 = ps - 0.30f * pw, ay2 = pt - 0.32f * ph;
+                float m = mn(pw, ph) * (1 + 0.7f * s->slit) * clamp01(e->glint), ax1 = ps + 0.35f * pw, ay1 = pt + 0.38f * ph, ax2 = ps - 0.30f * pw, ay2 = pt - 0.32f * ph;
                 float d1 = sqrt_fast(ax1 * ax1 + ay1 * ay1) - 0.32f * m;
                 float d2 = sqrt_fast(ax2 * ax2 + ay2 * ay2) - 0.14f * m;
                 float gg = mx(grad, 1e-4f);
@@ -510,7 +522,7 @@ FACE_HOT static void eye_rows(const face_t *f, const eye_t *e, const eye_setup_t
 /* a bright oval cheek under the eye, drawn before (behind) the eyes */
 static face_rect_t blush_rect(const eye_t *e, int w, int h, float *rx, float *ry, float *cx, float *cy)
 {
-    *rx = e->w * 0.36f, *ry = e->h * 0.1f + 5, *cx = e->x, *cy = e->y + e->h * 0.5f + *ry * 0.4f;
+    *rx = e->w * 0.36f, *ry = e->h * 0.1f + 5, *cx = e->x, *cy = e->y + e->h * 0.5f + *ry * 1.0f; /* clear of the eye */
     return (face_rect_t){maxi(0, (int)(*cx - *rx)), maxi(0, (int)(*cy - *ry)), mini(w - 1, (int)(*cx + *rx) + 1), mini(h - 1, (int)(*cy + *ry) + 1)};
 }
 
