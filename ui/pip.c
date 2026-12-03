@@ -192,7 +192,7 @@ static struct {
     float fx, fy, path, frame_ms;
     uint32_t last_tick, press_tick, last_draw;
     bool eco;
-} s = {.bat_pct = -1, .intro = -1, .last_bang = -10}; /* the battery is unknown until the power chip says */
+} s = {.bat_pct = -1, .intro = -1, .last_bang = -10, .feat_off = (1u << PIP_F_BLOW)}; /* the battery is unknown until the power chip says */
 
 static float frand(float a, float b) { return a + (b - a) * (float)lv_rand(0, 10000) / 10000.0f; }
 static void blink(void) { s.blink_t = 0; }
