@@ -547,7 +547,7 @@ static void step(float dt, const mood_def_t *m, bool dizzy)
     spring(&s.open, 1 - m->closed, 30, 1.0f, dt);
     spring(&s.squash, 0, 300, 0.25f, dt);
     spring(&s.dizzy, dizzy, 20, 1.0f, dt);
-    uint32_t tint = m->tint ? m->tint : 0xFFFFFF;
+    uint32_t tint = m->tint ? m->tint : 0xD98BFF;
     for (int c = 0; c < 3; c++) spring(&s.tint[c], ((tint >> (16 - 8 * c)) & 255) / 255.0f, 20, 1.0f, dt);
     spring(&s.blush, m->blush, 20, 1.0f, dt);
     spring(&s.tremble, m->tremble, 20, 1.0f, dt);
