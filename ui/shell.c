@@ -61,7 +61,6 @@ static void menu_rebuild(void)
     if (menu_n < 1) { app_mask |= 1u; menu_ids[menu_n++] = 0; }
 }
 static int list_app(int slot) { return sh.group ? (slot >= 0 && slot < group_n ? group_ids[slot] : -1) : (slot >= 0 && slot < menu_n ? menu_ids[slot] : -1); }
-static int list_slot(int app) { for (int i = 0; i < sh.n; i++) if (list_app(i) == app) return i; return -1; }
 uint32_t shell_app_visibility(void) { return app_mask; }
 void shell_app_visibility_set(uint32_t mask)
 {
@@ -70,6 +69,8 @@ void shell_app_visibility_set(uint32_t mask)
     if (!sh.menu_scr) return; /* settings_load() runs before the LVGL menu is created */
     if (sh.group && group_n == 0) group_leave();
     else {
+        icons_stale = true;
+        if (sh.style != MENU_LIST) icons_build();
         sh.n = sh.group ? group_n : menu_n;
         if (sh.n < 1) sh.n = 1;
         sh.pos = fmaxf(0, fminf(sh.n - 1, sh.pos));
@@ -91,6 +92,7 @@ static void icons_build(void) /* the honeycomb's and carousel's sprites: SDF art
         int i = menu_ids[slot];
         uint32_t disc = style == ICON_STYLE_GLASS ? apps[i].color : th->panel;
         doodle_icon(apps[i].icon, style, disc, th->text, th->faint, (uint32_t *)sh.sprites[apps[i].icon]->data, ICON, ICON);
+        lv_image_set_src(sh.icons[slot], sh.sprites[apps[i].icon]);
         lv_obj_invalidate(sh.icons[slot]);
     }
 }
@@ -794,27 +796,27 @@ void shell_create(void)
     sh.hx[n] = sh.hy[n] = 0, n++;
     menu_rebuild();
     sh.n = menu_n;
-    for (int ring = 1; n < menu_n; ring++) {
+    for (int ring = 1; n < app_count; ring++) {
         q = ring * dirs[4][0], r = ring * dirs[4][1];
-        for (int side = 0; side < 6 && n < menu_n; side++)
-            for (int step = 0; step < ring && n < menu_n; step++, n++) {
+        for (int side = 0; side < 6 && n < app_count; side++)
+            for (int step = 0; step < ring && n < app_count; step++, n++) {
                 sh.hx[n] = HEX_SPACING * (q + r * 0.5f), sh.hy[n] = HEX_SPACING * 0.866f * r;
                 q += dirs[side][0], r += dirs[side][1];
             }
     }
     sh.min_x = sh.min_y = 1e9f, sh.max_x = sh.max_y = -1e9f;
-    for (int i = 0; i < menu_n; i++) {
+    for (int i = 0; i < app_count; i++) {
         sh.min_x = fminf(sh.min_x, sh.hx[i]), sh.max_x = fmaxf(sh.max_x, sh.hx[i]);
         sh.min_y = fminf(sh.min_y, sh.hy[i]), sh.max_y = fmaxf(sh.max_y, sh.hy[i]);
     }
     sh.lo = 0, sh.n = menu_n;
     for (int i = 0; i < app_total; i++) sh.rows[i] = lv_image_create(sh.menu_scr), lv_obj_set_style_image_recolor_opa(sh.rows[i], LV_OPA_COVER, 0);
-    for (int slot = 0; slot < menu_n; slot++) {
-            int i = menu_ids[slot];
-            sh.icons[slot] = lv_image_create(sh.menu_scr);
-            lv_image_set_src(sh.icons[slot], sh.sprites[apps[i].icon]);
-            lv_image_set_pivot(sh.icons[slot], ICON / 2, ICON / 2);
+    for (int slot = 0; slot < app_count; slot++) {
+        sh.icons[slot] = lv_image_create(sh.menu_scr);
+        lv_obj_add_flag(sh.icons[slot], LV_OBJ_FLAG_HIDDEN);
+        lv_image_set_pivot(sh.icons[slot], ICON / 2, ICON / 2);
     }
+    icons_stale = true;
     sh.lens = lv_obj_create(sh.menu_scr); /* clips its own copy of the rows: whatever passes through reads big */
     lv_obj_remove_style_all(sh.lens);
     lv_obj_set_size(sh.lens, LENS_W, LENS_H);
