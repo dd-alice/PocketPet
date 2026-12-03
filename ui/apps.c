@@ -1569,11 +1569,13 @@ static void games_pick(lv_event_t *e) { lv_async_call(games_go, lv_event_get_use
 static void games_open(lv_obj_t *scr)
 {
     th_header(scr, "пип-01 // игры", 40);
+    uint32_t visible = shell_app_visibility();
     int n = 0;
-    for (int i = app_count; i < app_total; i++) n += apps[i].group && !strcmp(apps[i].group, "games");
+    for (int i = app_count; i < app_total; i++)
+        n += (visible & (1u << i)) && apps[i].group && !strcmp(apps[i].group, "games");
     int pitch = n > 5 ? 52 : 60, y = SCR / 2 - n * pitch / 2 + 8, k = 0;
     for (int i = app_count; i < app_total; i++) {
-        if (!apps[i].group || strcmp(apps[i].group, "games")) continue;
+        if (!(visible & (1u << i)) || !apps[i].group || strcmp(apps[i].group, "games")) continue;
         lv_obj_t *r = th_box(scr, 40, y + k * pitch, SCR - 80, pitch - 4, th->radius, th->bg);
         lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
         lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
