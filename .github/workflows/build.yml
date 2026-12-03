@@ -1,6 +1,7 @@
 name: Build and test PocketPet
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - feature/app-visibility-and-pip-settings
