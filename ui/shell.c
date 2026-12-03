@@ -54,6 +54,9 @@ static int menu_ids[24], menu_n;
 static int group_ids[24], group_n;
 static bool icons_stale = true;
 static void icons_build(void);
+static void layout(void);
+static void chrome_build(void);
+static void group_leave(void);
 static bool app_visible(int i) { return i >= 0 && i < app_total && (app_mask & (1u << i)); }
 static void menu_rebuild(void)
 {
@@ -83,9 +86,6 @@ void shell_app_visibility_set(uint32_t mask)
         layout();
     }
 }
-static void layout(void);
-static void chrome_build(void);
-static void group_leave(void);
 static void icons_build(void) /* the honeycomb's and carousel's sprites: SDF art, slow, so only when needed */
 {
     if (!icons_stale) return;
