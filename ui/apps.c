@@ -1561,6 +1561,65 @@ static void style_open(lv_obj_t *scr)
     }
 }
 
+/* ================= brightness: four steps, tap one or step with the top button ================= */
+
+static struct { lv_obj_t *num, *bar[4], *label[4]; lv_timer_t *timer; int shown; } br;
+
+static void bright_show(lv_timer_t *t)
+{
+    (void)t;
+    int v = shell_brightness(); /* the panel may change it while we look */
+    if (v == br.shown) return;
+    br.shown = v;
+    lv_label_set_text_fmt(br.num, "%d", v);
+    for (int i = 0; i < 4; i++) {
+        int step = 25 * (i + 1);
+        lv_obj_set_style_bg_color(br.bar[i], lv_color_hex(v >= step ? (TH_TERMINAL ? th->text : th->accent) : th->faint), 0);
+        lv_obj_set_style_text_color(br.label[i], lv_color_hex(v == step ? th->text : th->dim), 0);
+    }
+}
+
+static void bright_tap(lv_event_t *e)
+{
+    shell_brightness_set((int)(intptr_t)lv_event_get_user_data(e));
+    bright_show(NULL);
+}
+
+static bool bright_button(int id)
+{
+    if (id != PIP_BTN_PWR) return false;
+    int v = shell_brightness();
+    shell_brightness_set(v >= 100 ? 25 : (v / 25 + 1) * 25);
+    bright_show(NULL);
+    return true;
+}
+
+static void bright_open(lv_obj_t *scr)
+{
+    if (TH_TERMINAL) th_header(scr, "пип-01 // яркость", 40);
+    else lv_obj_align(th_text(scr, th->body, th->text, th_label("Яркость")), LV_ALIGN_TOP_MID, 0, 56);
+    br.num = th_text(scr, th->digits, th->text, "");
+    lv_obj_align(br.num, LV_ALIGN_CENTER, 0, -52);
+    lv_obj_align(th_text(scr, th->small, th->dim, "%"), LV_ALIGN_CENTER, 0, 18);
+    for (int i = 0; i < 4; i++) {
+        lv_obj_t *hit = th_box(scr, 89 + i * 72, 256, 72, 88, 0, th->bg); /* a finger-sized target round each step */
+        lv_obj_set_style_bg_opa(hit, LV_OPA_TRANSP, 0);
+        lv_obj_add_flag(hit, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(hit, bright_tap, LV_EVENT_CLICKED, (void *)(intptr_t)(25 * (i + 1)));
+        br.bar[i] = th_box(hit, 4, 24, 64, 16, TH_TERMINAL ? 0 : 4, th->faint);
+        br.label[i] = th_text(hit, th->small, th->dim, "");
+        lv_label_set_text_fmt(br.label[i], "%d", 25 * (i + 1));
+        lv_obj_align(br.label[i], LV_ALIGN_TOP_MID, 0, 52);
+    }
+    if (TH_TERMINAL) th_footer(scr, TH_UP " ярче   " TH_DOWN " назад", 371);
+    else lv_obj_align(th_text(scr, th->small, th->dim, th_label("Тап по шкале")), LV_ALIGN_TOP_MID, 0, 366);
+    br.shown = -1;
+    br.timer = lv_timer_create(bright_show, 200, NULL);
+    bright_show(NULL);
+}
+
+static void bright_close(void) { lv_timer_delete(br.timer); }
+
 /* ================= games: a list of its own in the menu ================= */
 
 static void games_go(void *id) { shell_open(id); }
@@ -1571,10 +1630,10 @@ static void games_open(lv_obj_t *scr)
     th_header(scr, "пип-01 // игры", 40);
     uint32_t visible = shell_app_visibility();
     int n = 0;
-    for (int i = app_count; i < app_total; i++)
+    for (int i = 0; i < app_total; i++)
         n += (visible & (1u << i)) && apps[i].group && !strcmp(apps[i].group, "games");
     int pitch = n > 5 ? 52 : 60, y = SCR / 2 - n * pitch / 2 + 8, k = 0;
-    for (int i = app_count; i < app_total; i++) {
+    for (int i = 0; i < app_total; i++) {
         if (!(visible & (1u << i)) || !apps[i].group || strcmp(apps[i].group, "games")) continue;
         lv_obj_t *r = th_box(scr, 40, y + k * pitch, SCR - 80, pitch - 4, th->radius, th->bg);
         lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
@@ -2276,7 +2335,7 @@ static void dc_open(lv_obj_t *scr)
 
 const app_t apps[] = {
     {.id = "clock", .name = "Часы", .icon = ICON_CLOCK, .color = 0x0091FF, .open = clock_open, .close = clock_close},
-    {.id = "care", .name = "Пип", .icon = ICON_PIP, .color = 0x00DAC3, .open = care_open, .close = care_close},
+    {.id = "care", .name = "Пип", .icon = ICON_PIP, .color = 0x00DAC3, .open = care_open, .close = care_close, .side = true},
     {.id = "qr", .name = "Quick QR", .icon = ICON_QR, .color = 0x48484A, .open = qr_open, .close = qr_close, .awake = true},
     {.id = "noise", .name = "Шумомер", .icon = ICON_NOISE, .color = 0x34C759, .open = nz_open, .close = nz_close, .awake = true},
     {.id = "badge", .name = "Бейдж", .icon = ICON_BADGE, .color = 0x6D7CFF, .open = badge_open, .button = badge_button, .awake = true},
@@ -2309,8 +2368,11 @@ const app_t apps[] = {
      .group = "games"},
     {.id = "maze", .name = "Лабиринт", .icon = ICON_MAZE, .open = mz_open, .close = mz_close, .imu = mz_imu, .button = mz_button,
      .group = "games"},
+    /* newer apps go at the end: an app's index is its bit in the saved visibility mask */
+    {.id = "bright", .name = "Яркость", .icon = ICON_TORCH, .color = 0xC40361, .open = bright_open, .close = bright_close,
+     .button = bright_button},
 };
 const int app_total = sizeof apps / sizeof apps[0];
-const int app_count = app_total - 6; /* the games above are not in the menu */
+const int app_count = sizeof apps / sizeof apps[0] - 7; /* not the six games, nor Pip's own screen */
 
 void apps_init(void) { lv_timer_create(timer_watch, 250, NULL); }

@@ -94,7 +94,11 @@ static void privacy_load(void)
 static int bright = 80; /* the panel's full brightness, % */
 static volatile bool bright_changed; /* the panel task applies it */
 int settings_brightness(void) { return bright; }
-void settings_bright(int pct) { bright = pct < 10 ? 10 : pct > 100 ? 100 : pct, bright_changed = true; }
+static void bright_take(void) /* from the shell, where the brightness app and the panel put it */
+{
+    if (shell_brightness() != bright) bright = shell_brightness(), bright_changed = true;
+}
+void settings_bright(int pct) { shell_brightness_set(pct), bright_take(); }
 
 void settings_save(void)
 {
@@ -123,7 +127,7 @@ static void profile_save(void)
 static void settings_load(void)
 {
     nvs_handle_t h;
-    bool migrate = false;
+    bool migrate = false, layout = false;
     if (nvs_open("keypet", NVS_READONLY, &h) == ESP_OK) {
         int16_t power;
         uint8_t feat, b, eco, cfgv = 0;
@@ -134,10 +138,11 @@ static void settings_load(void)
         if (nvs_get_u8(h, "feat", &feat) == ESP_OK)
             for (int f = 0; f < PIP_F_COUNT && f < 8; f++) pip_feature(f, feat >> f & 1);
         if (nvs_get_u32(h, "appvis", &appvis) == ESP_OK) shell_app_visibility_set(appvis);
-        if (nvs_get_u8(h, "bright", &b) == ESP_OK) bright = b < 10 ? 10 : b > 100 ? 100 : b;
+        if (nvs_get_u8(h, "bright", &b) == ESP_OK) settings_bright(b);
         if (nvs_get_u8(h, "eco", &eco) == ESP_OK) pip_eco(eco);
         if (nvs_get_blob(h, "profile", &kept, &n) == ESP_OK && n == sizeof kept) profile = kept; /* a size of its own: the defaults stay */
         if (nvs_get_u8(h, "cfgv", &cfgv) != ESP_OK || cfgv < 1) migrate = true;
+        if (cfgv < 2) layout = true;
         nvs_close(h);
     }
     if (migrate) {
@@ -148,9 +153,13 @@ static void settings_load(void)
         pip_feature(PIP_F_BATTERY, true);
         pip_feature(PIP_F_TIME, true);
         pip_feature(PIP_F_NOISE, true);
+    }
+    if (layout) /* 1.2.0: the noise meter leaves the menu (it can be switched back on), brightness joins it */
+        shell_app_visibility_set((shell_app_visibility() & ~(1u << 3)) | (1u << 21));
+    if (migrate || layout) {
         settings_save();
         if (nvs_open("keypet", NVS_READWRITE, &h) == ESP_OK) {
-            if (nvs_set_u8(h, "cfgv", 1) == ESP_OK) nvs_commit(h);
+            if (nvs_set_u8(h, "cfgv", 2) == ESP_OK) nvs_commit(h);
             nvs_close(h);
         }
     }
@@ -164,6 +173,18 @@ static void theme_keep(void)
     nvs_handle_t h;
     if (nvs_open("keypet", NVS_READWRITE, &h) != ESP_OK) return;
     if (nvs_set_i8(h, "theme", (int8_t)v) == ESP_OK) nvs_commit(h), theme_saved = v;
+    nvs_close(h);
+}
+
+static void bright_keep(void)
+{
+    static int saved = -1;
+    bright_take();
+    if (saved < 0) saved = bright;
+    if (bright == saved) return;
+    nvs_handle_t h;
+    if (nvs_open("keypet", NVS_READWRITE, &h) != ESP_OK) return;
+    if (nvs_set_u8(h, "bright", (uint8_t)bright) == ESP_OK) nvs_commit(h), saved = bright;
     nvs_close(h);
 }
 
@@ -423,6 +444,7 @@ static void sensors_task(void *arg)
         if (pwr) shell_button(PIP_BTN_PWR);
         if (power && now - last_bat > 2000000) last_bat = now, pmu_battery();
         theme_keep();
+        bright_keep();
         pip_info_t in;
         pip_get_info(&in);
         panel_want = pip_display_level();

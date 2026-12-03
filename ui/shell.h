@@ -32,10 +32,11 @@ typedef struct {
     bool vertical;                                        /* the app uses vertical drags itself: no swipe-down back */
     bool awake;                                           /* there to be looked at: no falling asleep while it is open */
     const char *group;                                    /* NULL: in the menu; else the id of the app that lists it (back goes there) */
+    bool side;                                            /* Pip's own screen, a swipe right from his face: never in the menu */
 } app_t;
 
 extern const app_t apps[];
-extern const int app_count; /* the menu's: the first ones; the grouped ones follow up to app_total */
+extern const int app_count; /* how many can be in the menu: neither grouped nor `side` */
 extern const int app_total;
 void apps_init(void);                  /* background work that outlives an open app (the timer) */
 void shell_home(void);                 /* back to Pip */
@@ -45,6 +46,10 @@ void shell_battery(int percent, bool charging); /* from the power chip; -1 = unk
 int shell_battery_level(bool *charging);        /* -1 = unknown */
 const char *shell_battery_text(void);           /* "82%", "82%+" while charging, "--" */
 lv_draw_buf_t *shell_icon(int icon);   /* the carousel's icon sprite, to reuse inside an app */
+
+/* The panel's full brightness, %, 10..100: the brightness app and the panel set it, the host applies and keeps it. */
+int shell_brightness(void);
+void shell_brightness_set(int percent);
 
 /* Bit mask of visible app registry entries; indices stay stable across menu layouts. */
 uint32_t shell_app_visibility(void);

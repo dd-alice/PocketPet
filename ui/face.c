@@ -507,7 +507,7 @@ FACE_HOT static void eye_rows(const face_t *f, const eye_t *e, const eye_setup_t
     }
 }
 
-/* soft pink oval under the eye, drawn before (behind) the eyes */
+/* a bright oval cheek under the eye, drawn before (behind) the eyes */
 static face_rect_t blush_rect(const eye_t *e, int w, int h, float *rx, float *ry, float *cx, float *cy)
 {
     *rx = e->w * 0.36f, *ry = e->h * 0.1f + 5, *cx = e->x, *cy = e->y + e->h * 0.5f + *ry * 0.4f;
@@ -522,7 +522,7 @@ FACE_HOT static void blush_rows(const face_t *f, const eye_t *e, uint16_t *buf, 
     for (int y = maxi(r.y1, y0); y <= r.y2 && y < y1; y++)
         for (int x = r.x1; x <= r.x2; x++) {
             float nx = (x + 0.5f - cx) * irx, ny = (y + 0.5f - cy) * iry;
-            float a = f->blush * 0.9f * clamp01((1 - sqrt_fast(nx * nx + ny * ny)) * 2.0f);
+            float a = clamp01(f->blush * 3.0f) * clamp01((1 - sqrt_fast(nx * nx + ny * ny)) * 6.0f); /* solid, bright cheeks */
             if (a > 0) buf[y * w + x] = swap_if(pixel(f->blush_color, 0, 1, 0, a, swap_if(buf[y * w + x], f->swapped), x, y), f->swapped);
         }
 }
