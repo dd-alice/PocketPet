@@ -315,7 +315,7 @@ const fw = window.PIP_FIRMWARE;
 $('fwinfo').textContent = fw ? `В панели прошивка ${fw.version} от ${fw.built}.` : 'Файл прошивки не найден (docs/firmware/firmware.js).';
 
 /* ---------- the link: a USB serial port (Web Serial) or Bluetooth ---------- */
-let port = null, reader = null, ble = null, bleq = Promise.resolve(), alive = 0, cfg = null;
+let port = null, reader = null, reading = null, ble = null, bleq = Promise.resolve(), alive = 0, cfg = null;
 const enc = new TextEncoder();
 let usbq = Promise.resolve();
 async function bleWrite(data) { /* in pieces that fit one packet: the keychain puts the line back together */
@@ -352,40 +352,49 @@ function onLine(l) {
     } else batRows.push(l.slice(3));
   }
 }
-async function readLoop() {
+async function readLoop(p) {
   const dec = new TextDecoder();
   let acc = '';
   try {
-    while (port && port.readable) {
-      reader = port.readable.getReader();
-      for (;;) {
-        const {value, done} = await reader.read();
-        if (done) break;
-        acc += dec.decode(value, {stream: true});
-        let i;
-        while ((i = acc.indexOf('\n')) >= 0) { onLine(acc.slice(0, i).replace(/\r$/, '')); acc = acc.slice(i + 1); }
-      }
-      reader.releaseLock();
+    while (port === p && p.readable) {
+      const r = reader = p.readable.getReader();
+      try {
+        for (;;) {
+          const {value, done} = await r.read();
+          if (done) break;
+          acc += dec.decode(value, {stream: true});
+          let i;
+          while ((i = acc.indexOf('\n')) >= 0) {
+            const line = acc.slice(0, i).replace(/\r$/, '');
+            acc = acc.slice(i + 1);
+            try { onLine(line); } catch (e) {} /* a garbled line (the chip rebooting) is not the end of the link */
+          }
+        }
+      } finally { r.releaseLock(); } /* a port with a locked stream cannot be closed */
     }
   } catch (e) { /* unplugged */ }
   reader = null;
 }
 async function openPort(p) {
+  if (port) await closePort();
+  if (p.readable || p.writable) await p.close(); /* left open by something that failed earlier */
+  await p.open({baudRate: 115200});
   port = p;
-  await port.open({baudRate: 115200});
-  try { await port.setSignals({dataTerminalReady: false, requestToSend: false}); } catch (e) {}
-  readLoop();
+  try { await p.setSignals({dataTerminalReady: false, requestToSend: false}); } catch (e) {}
+  reading = readLoop(p);
   state('По кабелю', true);
   /* opening the port may reset the keychain: ask until it answers (it boots in ~4 s) */
   cfg = null;
-  const ask = setInterval(() => { if (cfg || !port) clearInterval(ask); else send('config'); }, 1000);
+  const ask = setInterval(() => { if (cfg || port !== p) clearInterval(ask); else send('config'); }, 1000);
 }
+const soon = job => Promise.race([job, new Promise(r => setTimeout(r, 1000))]); /* never hang on a dead port */
 async function closePort() {
   if (!port) return null;
   const p = port;
   port = null;
-  try { if (reader) await reader.cancel(); } catch (e) {}
-  await new Promise(r => setTimeout(r, 100));
+  try { if (reader) await soon(reader.cancel()); } catch (e) {}
+  await soon(reading); /* the reader lets go of the stream */
+  await soon(usbq);    /* and the last write is out */
   try { await p.close(); } catch (e) {}
   return p;
 }
@@ -477,6 +486,7 @@ $('flash').onclick = async () => {
   if (!fw) return;
   const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   $('flash').disabled = true;
+  let transport = null;
   try {
     $('flashState').textContent = 'Готовлюсь...';
     const {ESPLoader, Transport} = await import('https://unpkg.com/esptool-js@0.6.1/bundle.js');
@@ -487,7 +497,8 @@ $('flash').onclick = async () => {
     for (let t = 0; !cfg && t < 60; t++) await new Promise(r => setTimeout(r, 100));
     if (cfg) { await send('update'); await new Promise(r => setTimeout(r, 600)); }
     const p = await closePort();
-    const transport = new Transport(p, true);
+    if (p.readable || p.writable) await p.close(); /* if it would not close above: say why, here */
+    transport = new Transport(p, true);
     const loader = new ESPLoader({transport, baudrate: 921600, terminal: {clean() {}, writeLine() {}, write() {}}});
     $('flashState').textContent = 'Связываюсь с брелоком...';
     await loader.main();
@@ -510,10 +521,14 @@ $('flash').onclick = async () => {
     await new Promise(r => setTimeout(r, 150));
     await transport.setRTS(false);
     await transport.disconnect();
+    transport = null;
     $('prog').style.width = '100%';
     $('flashState').textContent = 'Готово! Пип перезагружается. Через несколько секунд нажми «Подключить по кабелю», чтобы настроить его.';
     state('Не подключён', false);
   } catch (e) {
+    try { if (transport) await transport.disconnect(); } catch (x) {} /* free the port for the next try */
+    await closePort();
+    state('Не подключён', false);
     $('flashState').textContent = 'Не получилось: ' + (e.message || e) + '. Загляни в «Не получается?» ниже.';
   }
   $('flash').disabled = false;
