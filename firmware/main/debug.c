@@ -199,7 +199,7 @@ static void config(void) /* @C: everything the settings page shows */
                      phone_privacy());
     for (int f = 0; f < PIP_F_COUNT; f++) n += snprintf(b + n, sizeof b - n, "%s%d", f ? "," : "", pip_feature_on(f));
     const char *names[3] = {profile.first, profile.last, profile.org}, *keys[3] = {"first", "last", "org"};
-    n += snprintf(b + n, sizeof b - n, "]");
+    n += snprintf(b + n, sizeof b - n, "],\"appvis\":%u", (unsigned)shell_app_visibility());
     for (int i = 0; i < 3; i++) json_str(t, sizeof t, names[i]), n += snprintf(b + n, sizeof b - n, ",\"%s\":%s", keys[i], t);
     n += snprintf(b + n, sizeof b - n, ",\"links\":[");
     for (int i = 0; i < PROFILE_LINKS; i++) {
@@ -271,6 +271,7 @@ static void command(char *line)
     else if (!strcmp(c, "rare")) pet_rare_now(p, n > 1 ? pip_find_mood(arg[1]) : -1);
     else if (!strcmp(c, "game") && n > 1 && a1 >= 0 && a1 <= 2) pip_game((int)a1);
     else if (!strcmp(c, "feat") && n > 2) pip_feature((int)a1, a2 != 0), settings_save();
+    else if (!strcmp(c, "app") && n > 2) shell_app_visibility_set(a1 >= 0 && a1 < app_total ? (a2 != 0 ? shell_app_visibility() | (1u << (int)a1) : shell_app_visibility() & ~(1u << (int)a1)) : shell_app_visibility()), settings_save();
     else if (!strcmp(c, "power") && n > 1) pip_power((int)a1), settings_save();      /* seconds to sleep, 0 never */
     else if (!strcmp(c, "eco") && n > 1) pip_eco(a1 != 0), settings_save();              /* energy saving */
     else if (!strcmp(c, "bright") && n > 1) settings_bright((int)a1), settings_save(); /* % */
