@@ -67,6 +67,7 @@ void shell_app_visibility_set(uint32_t mask)
 {
     app_mask = mask & ((1u << app_total) - 1u);
     menu_rebuild();
+    if (!sh.menu_scr) return; /* settings_load() runs before the LVGL menu is created */
     if (sh.group && group_n == 0) group_leave();
     else {
         sh.n = sh.group ? group_n : menu_n;
