@@ -658,7 +658,7 @@ static void meter_set(meter_t *m, float v)
 static struct {
     meter_t m[5];
     lv_obj_t *state, *grid, *vals[5];
-    th_cell_t tc[5 * 12 + 20];
+    th_cell_t tc[5 * 12 + 18 + 5]; /* the meters, then the speaker (18 cells) and its waves (5) */
     int shown[5], want[5], nbody, nsound;
     lv_timer_t *timer, *fill;
 } care;

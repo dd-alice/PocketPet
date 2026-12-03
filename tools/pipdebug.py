@@ -59,7 +59,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-cache")
             self.end_headers()
             q = queue.Queue()
-            for v in keep.values():
+            for v in list(keep.values()):
                 q.put(v)
             with lock:
                 clients.append(q)
@@ -84,6 +84,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
+        # only the page served from here: any other site open in the browser could post commands to localhost too
+        origin = self.headers.get("Origin")
+        if origin and origin not in ("http://localhost:%d" % WEB, "http://127.0.0.1:%d" % WEB):
+            self.send_response(403)
+            self.end_headers()
+            return
         cmd = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
         if ser and ser.is_open:
             ser.write((cmd.strip() + "\n").encode())

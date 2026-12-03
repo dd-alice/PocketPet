@@ -305,9 +305,20 @@ $('fwinfo').textContent = fw ? `В панели прошивка ${fw.version} �
 /* ---------- the link: a USB serial port (Web Serial) or Bluetooth ---------- */
 let port = null, reader = null, ble = null, bleq = Promise.resolve(), alive = 0, cfg = null;
 const enc = new TextEncoder();
-async function send(c) {
-  if (port && port.writable) { const w = port.writable.getWriter(); await w.write(enc.encode(c + '\n')); w.releaseLock(); }
-  else if (ble) { bleq = bleq.then(() => ble.writeValueWithoutResponse(enc.encode(c + '\n'))).catch(() => {}); return bleq; }
+let usbq = Promise.resolve();
+async function bleWrite(data) { /* in pieces that fit one packet: the keychain puts the line back together */
+  for (let i = 0; i < data.length; i += 180) await ble.writeValueWithoutResponse(data.slice(i, i + 180));
+}
+function send(c) { /* one write at a time: the port has a single writer */
+  const data = enc.encode(c + '\n');
+  if (port && port.writable) {
+    const p = port;
+    const job = usbq.then(async () => { const w = p.writable.getWriter(); try { await w.write(data); } finally { w.releaseLock(); } });
+    usbq = job.catch(() => {});
+    return job;
+  }
+  if (ble) { bleq = bleq.then(() => bleWrite(data)).catch(() => {}); return bleq; }
+  return Promise.resolve();
 }
 function onLine(l) {
   if (l.startsWith('@S ')) {
@@ -379,8 +390,9 @@ $('ble').onclick = async () => {
     const tx = await svc.getCharacteristic(TX);
     ble = await svc.getCharacteristic(RX);
     let acc = '';
+    const dec = new TextDecoder(); /* one for the link: a packet may end inside a character */
     tx.addEventListener('characteristicvaluechanged', e => {
-      acc += new TextDecoder().decode(e.target.value);
+      acc += dec.decode(e.target.value, {stream: true});
       let i;
       while ((i = acc.indexOf('\n')) >= 0) { onLine(acc.slice(0, i)); acc = acc.slice(i + 1); }
     });

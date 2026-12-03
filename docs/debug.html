@@ -213,8 +213,9 @@ $('bt').onclick = async () => {
     const tx = await svc.getCharacteristic(TX);
     bt = await svc.getCharacteristic(RX);
     let acc = '';
+    const dec = new TextDecoder(); /* one for the link: a packet may end inside a character */
     tx.addEventListener('characteristicvaluechanged', e => {
-      acc += new TextDecoder().decode(e.target.value);
+      acc += dec.decode(e.target.value, {stream: true});
       let i;
       while ((i = acc.indexOf('\n')) >= 0) { onLine(acc.slice(0, i)); acc = acc.slice(i + 1); }
     });
