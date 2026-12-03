@@ -73,6 +73,8 @@ void shell_app_visibility_set(uint32_t mask)
         if (sh.style != MENU_LIST) icons_build();
         sh.n = sh.group ? group_n : menu_n;
         if (sh.n < 1) sh.n = 1;
+        for (int i = 0; i < app_count; i++) lv_obj_add_flag(sh.icons[i], LV_OBJ_FLAG_HIDDEN);
+        if (sh.style != MENU_LIST) for (int i = 0; i < menu_n; i++) lv_obj_remove_flag(sh.icons[i], LV_OBJ_FLAG_HIDDEN);
         sh.pos = fmaxf(0, fminf(sh.n - 1, sh.pos));
         sh.pan_x = -sh.hx[0]; sh.pan_y = -sh.hy[0];
         chrome_build();
