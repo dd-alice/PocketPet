@@ -20,7 +20,7 @@ jobs:
       - name: Install build and test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build
+          sudo apt-get install -y cmake ninja-build ffmpeg
           python3 -m pip install --user pillow
       - name: Configure simulator
         run: cmake -S sim -B build -G Ninja
