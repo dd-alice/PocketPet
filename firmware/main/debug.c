@@ -295,6 +295,7 @@ static void command(char *line)
     else if (!strcmp(c, "wake")) pet_event(p, PET_WAKE);
     ui_unlock();
     if (!strcmp(c, "urge") || !strcmp(c, "pool") || !strcmp(c, "set")) tune();
+    if (!strcmp(c, "app")) config(); /* reflect the enforced minimum of one visible main-menu app */
 }
 
 static void debug_task(void *arg)
