@@ -8,22 +8,26 @@ from PIL import Image
 sim = sys.argv[1] if len(sys.argv) > 1 else "build/pipsim"
 tmp = tempfile.mkdtemp()
 
-def run(events, secs=1.5, name="x"):
+def run(events, secs=1.5, name="x", mode=("--test-mode",)):  # every app on and blowing heard; mode=(): as shipped
     path = os.path.join(tmp, name + ".png")
-    out = subprocess.run([sim, "--out", path, "--secs", str(secs), "--events", events],
+    out = subprocess.run([sim, "--out", path, "--secs", str(secs), "--events", events, *mode],
                          check=True, capture_output=True, text=True).stdout
     status = dict(re.findall(r"(\w+)=(\S*)", out.splitlines()[-1]))
     # brightness = the strongest channel, so tinted eyes (red rage, green envy) still count as eyes
     rgb = Image.open(path).convert("RGB")
     r, g, b = rgb.split()
     from PIL import ImageChops
-    return ImageChops.lighter(ImageChops.lighter(r, g), b), status
+    img = ImageChops.lighter(ImageChops.lighter(r, g), b)
+    img.rgb = rgb  # the colours, for pupils()
+    return img, status
 
 def pupils(img):
-    """centroid of the dark-grey pupil pixels (#1C1C1C), which is where Pip is looking"""
-    g = lambda x, y: 15 < img.getpixel((x, y)) < 45
-    # solid patches only: the antialiased rims of the white eyes pass through the same greys for a pixel or two
-    inside = lambda x, y: (x - 233) ** 2 + (y - 233) ** 2 < 225 ** 2  # the bezel around the glass is grey too
+    """centroid of the violet pupil pixels (#D98BFF, ui/pip.c), which is where Pip is looking"""
+    def g(x, y):
+        r, gr, b = img.rgb.getpixel((x, y))
+        return b > 180 and 130 < r < b - 15 and 80 < gr < r - 40
+    # solid patches only: stray antialiased pixels do not count
+    inside = lambda x, y: (x - 233) ** 2 + (y - 233) ** 2 < 225 ** 2  # the glass, without the bezel
     pts = [(x, y) for y in range(3, 463, 2) for x in range(3, 463, 2) if inside(x, y) and all(g(x + dx, y + dy) for dx, dy in
            ((0, 0), (3, 0), (-3, 0), (0, 3), (0, -3)))]
     return sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
@@ -299,6 +303,18 @@ for t in range(4):
         want = "menu" if a == "games" and t in (1, 3) else a  # in the list menu, "games" turns the list into the games
         if st["screen"] != want or lit < 20: bad.append((a, st["screen"], lit))
     ok &= check(f"theme {t}: all {len(app_ids)} apps open and draw something", not bad, bad)
+
+# the games' row asked for from inside another app (the debug page's `open games`): that app ends, the menu survives
+_, st = run("0.1:H1 0.2:odice 0.8:ogames 1.4:a0,0,-1 4.9:a0,1,0 5.1:J38", 5.5)
+ok &= check("games opened from inside an app, then face down: no crash, back on Pip", st["screen"] == "pip", st)
+
+# as shipped: some apps are hidden and blowing is off
+_, st = run("0.2:otimer", 0.8, mode=())
+ok &= check("as shipped: a hidden app does not open", st["screen"] == "pip" and st["blow"] == "0", st)
+_, st = run("0.2:oclock", 0.8, mode=())
+ok &= check("as shipped: a visible one does", st["screen"] == "clock", st)
+_, st = run("0.1:V35 0.5:Q", 1.5, mode=())
+ok &= check("as shipped: blowing does nothing", st["reaction"] != "blown", st)
 
 # Диагностика: the terminal layouts drive the same apps through the buttons the hints promise
 _, st = run("0.1:H3 0.2:P 0.5:d233,300 0.55:m233,260 0.6:m233,244 0.9:u 1.5:P", 1.9)

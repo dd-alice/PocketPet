@@ -2,6 +2,3 @@ dependencies:
   idf: ">=5.5"
   waveshare/esp32_s3_touch_amoled_1_75c: "3.0.0"
   lvgl/lvgl: "9.5.0"
-  # Make the adapter's Kconfig symbols visible to Component Manager while it resolves
-  # the Waveshare BSP's optional FreeType dependency.
-  espressif/esp_lvgl_adapter: "0.6.4"

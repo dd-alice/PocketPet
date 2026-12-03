@@ -128,14 +128,15 @@ static void settings_load(void)
         int16_t power;
         uint8_t feat, b, eco, cfgv = 0;
         uint32_t appvis;
-        size_t n = sizeof profile;
+        static profile_t kept;
+        size_t n = sizeof kept;
         if (nvs_get_i16(h, "power", &power) == ESP_OK) pip_power(power);
         if (nvs_get_u8(h, "feat", &feat) == ESP_OK)
             for (int f = 0; f < PIP_F_COUNT && f < 8; f++) pip_feature(f, feat >> f & 1);
         if (nvs_get_u32(h, "appvis", &appvis) == ESP_OK) shell_app_visibility_set(appvis);
         if (nvs_get_u8(h, "bright", &b) == ESP_OK) bright = b < 10 ? 10 : b > 100 ? 100 : b;
         if (nvs_get_u8(h, "eco", &eco) == ESP_OK) pip_eco(eco);
-        if (nvs_get_blob(h, "profile", &profile, &n) != ESP_OK || n != sizeof profile) n = 0; /* a size of its own: the defaults stay */
+        if (nvs_get_blob(h, "profile", &kept, &n) == ESP_OK && n == sizeof kept) profile = kept; /* a size of its own: the defaults stay */
         if (nvs_get_u8(h, "cfgv", &cfgv) != ESP_OK || cfgv < 1) migrate = true;
         nvs_close(h);
     }

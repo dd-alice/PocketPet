@@ -25,7 +25,6 @@
                  E<0|1>         energy saving off/on
    .png saves the last frame. Prints pip's status at the end. --wav out.wav also records Pip's voice (16 kHz mono). */
 #include "fakephone.h"
-#include "apps.h"
 #include "mic.h"
 #include "lvgl.h"
 #include "pet.h"
@@ -154,13 +153,14 @@ int main(int argc, char **argv)
     bool test_mode = false;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--test-mode")) { test_mode = true; continue; }
-        if (i + 1 >= argc) { fprintf(stderr, "missing value for %s\\n", argv[i]); return 2; }
+        if (!strcmp(argv[i], "--list")) continue; /* takes no value: handled below */
+        if (i + 1 >= argc) { fprintf(stderr, "missing value for %s\n", argv[i]); return 2; }
         if (!strcmp(argv[i], "--out")) out = argv[++i];
         else if (!strcmp(argv[i], "--secs")) secs = atof(argv[++i]);
         else if (!strcmp(argv[i], "--fps")) fps = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--events")) events = argv[++i];
         else if (!strcmp(argv[i], "--wav")) wav = argv[++i];
-        else { fprintf(stderr, "unknown option %s\\n", argv[i]); return 2; }
+        else { fprintf(stderr, "unknown option %s\n", argv[i]); return 2; }
     }
     if (argc == 2 && !strcmp(argv[1], "--list")) { /* every mood, and fail if one has no table entry */
         for (int i = 0; i < PIP_MOOD_COUNT; i++) {
@@ -249,9 +249,9 @@ int main(int argc, char **argv)
            in.fun, in.love, in.walk, in.day_mood);
     pet_why_t why;
     int base = pet_mood_why(pip_pet(), 0, &why);
-    printf("status: mood=%s reaction=%s steps=%d face_down=%d asleep=%d auto=%d screen=%s theme=%d phone=%s shots=%d base=%s why=%d.%d display=%d eco=%d mic=%d %s\n",
+    printf("status: mood=%s reaction=%s steps=%d face_down=%d asleep=%d auto=%d screen=%s theme=%d phone=%s shots=%d base=%s why=%d.%d display=%d eco=%d mic=%d apps=%u blow=%d %s\n",
            in.mood, in.reaction, in.steps, in.face_down, in.asleep, in.auto_mood, shell_where(), theme_index(),
-           *fake_phone_last() ? fake_phone_last() : "-", fake_phone_shots(), pip_mood_name(base), why.kind, why.which, pip_display_on(), pip_eco_on(), pip_mic_wanted(), shell_app_visibility(), pip_feature_on(PIP_F_BLOW),
+           *fake_phone_last() ? fake_phone_last() : "-", fake_phone_shots(), pip_mood_name(base), why.kind, why.which, pip_display_on(), pip_eco_on(), pip_mic_wanted(), (unsigned)shell_app_visibility(), pip_feature_on(PIP_F_BLOW),
            fake_host_report());
     return pclose(ff) ? 1 : 0;
 }
