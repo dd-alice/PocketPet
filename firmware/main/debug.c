@@ -8,7 +8,7 @@
    why = [kind, which, value]: the branch of the tree that picked the mood (ui/pet.h pet_mood_why).
    Commands in: mood <i> | auto | react <i> <s> | need <0-4> <v> | day <v> | annoy <v> | urge <i> <line>
                 pool <great> <good> <meh> | set <knob> <v> | feat <f> <0|1> | eco <0|1> | bat [clear] | demo <s> [i ...] | hist | names | tune
-                open <app> | home | btn <0|1> | meet | feed | play | sleep | wake | rare [mood] | game <0 won|1 lost|2 record> */
+                open <app> | app <index> <0|1> | home | btn <0|1> | meet | feed | play | sleep | wake | rare [mood] | game <0 won|1 lost|2 record> */
 #include "board.h"
 #include "esp_pm.h"
 #include "driver/usb_serial_jtag.h"
@@ -26,7 +26,6 @@
 #include "phone.h"
 #include "shell.h"
 #include "theme.h"
-#include "shell.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
