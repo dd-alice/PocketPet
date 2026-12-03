@@ -25,6 +25,7 @@
                  E<0|1>         energy saving off/on
    .png saves the last frame. Prints pip's status at the end. --wav out.wav also records Pip's voice (16 kHz mono). */
 #include "fakephone.h"
+#include "apps.h"
 #include "mic.h"
 #include "lvgl.h"
 #include "pet.h"
@@ -180,6 +181,10 @@ int main(int argc, char **argv)
     lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(indev, read_cb);
     shell_create();
+    if (test_mode) {
+        shell_app_visibility_set((1u << app_total) - 1u);
+        pip_feature(PIP_F_BLOW, true);
+    }
     fake_phone_init();
     shell_battery(82, false); /* a pretend battery */
 
@@ -243,7 +248,7 @@ int main(int argc, char **argv)
     int base = pet_mood_why(pip_pet(), 0, &why);
     printf("status: mood=%s reaction=%s steps=%d face_down=%d asleep=%d auto=%d screen=%s theme=%d phone=%s shots=%d base=%s why=%d.%d display=%d eco=%d mic=%d %s\n",
            in.mood, in.reaction, in.steps, in.face_down, in.asleep, in.auto_mood, shell_where(), theme_index(),
-           *fake_phone_last() ? fake_phone_last() : "-", fake_phone_shots(), pip_mood_name(base), why.kind, why.which, pip_display_on(), pip_eco_on(), pip_mic_wanted(),
+           *fake_phone_last() ? fake_phone_last() : "-", fake_phone_shots(), pip_mood_name(base), why.kind, why.which, pip_display_on(), pip_eco_on(), pip_mic_wanted(), shell_app_visibility(), pip_feature_on(PIP_F_BLOW),
            fake_host_report());
     return pclose(ff) ? 1 : 0;
 }
