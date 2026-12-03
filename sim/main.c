@@ -150,12 +150,16 @@ int main(int argc, char **argv)
     char *events = NULL;
     float secs = 4;
     int fps = 30;
-    for (int i = 1; i + 1 < argc; i += 2) {
-        if (!strcmp(argv[i], "--out")) out = argv[i + 1];
-        else if (!strcmp(argv[i], "--secs")) secs = atof(argv[i + 1]);
-        else if (!strcmp(argv[i], "--fps")) fps = atoi(argv[i + 1]);
-        else if (!strcmp(argv[i], "--events")) events = argv[i + 1];
-        else if (!strcmp(argv[i], "--wav")) wav = argv[i + 1];
+    bool test_mode = false;
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--test-mode")) { test_mode = true; continue; }
+        if (!strcmp(argv[i], "--list")) continue; /* takes no value: handled below */
+        if (i + 1 >= argc) { fprintf(stderr, "missing value for %s\n", argv[i]); return 2; }
+        if (!strcmp(argv[i], "--out")) out = argv[++i];
+        else if (!strcmp(argv[i], "--secs")) secs = atof(argv[++i]);
+        else if (!strcmp(argv[i], "--fps")) fps = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--events")) events = argv[++i];
+        else if (!strcmp(argv[i], "--wav")) wav = argv[++i];
         else { fprintf(stderr, "unknown option %s\n", argv[i]); return 2; }
     }
     if (argc == 2 && !strcmp(argv[1], "--list")) { /* every mood, and fail if one has no table entry */
@@ -180,6 +184,10 @@ int main(int argc, char **argv)
     lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(indev, read_cb);
     shell_create();
+    if (test_mode) {
+        shell_app_visibility_set((1u << app_total) - 1u);
+        pip_feature(PIP_F_BLOW, true);
+    }
     fake_phone_init();
     shell_battery(82, false); /* a pretend battery */
 
@@ -241,9 +249,9 @@ int main(int argc, char **argv)
            in.fun, in.love, in.walk, in.day_mood);
     pet_why_t why;
     int base = pet_mood_why(pip_pet(), 0, &why);
-    printf("status: mood=%s reaction=%s steps=%d face_down=%d asleep=%d auto=%d screen=%s theme=%d phone=%s shots=%d base=%s why=%d.%d display=%d eco=%d mic=%d %s\n",
+    printf("status: mood=%s reaction=%s steps=%d face_down=%d asleep=%d auto=%d screen=%s theme=%d phone=%s shots=%d base=%s why=%d.%d display=%d eco=%d mic=%d apps=%u blow=%d %s\n",
            in.mood, in.reaction, in.steps, in.face_down, in.asleep, in.auto_mood, shell_where(), theme_index(),
-           *fake_phone_last() ? fake_phone_last() : "-", fake_phone_shots(), pip_mood_name(base), why.kind, why.which, pip_display_on(), pip_eco_on(), pip_mic_wanted(),
+           *fake_phone_last() ? fake_phone_last() : "-", fake_phone_shots(), pip_mood_name(base), why.kind, why.which, pip_display_on(), pip_eco_on(), pip_mic_wanted(), (unsigned)shell_app_visibility(), pip_feature_on(PIP_F_BLOW),
            fake_host_report());
     return pclose(ff) ? 1 : 0;
 }

@@ -8,9 +8,9 @@ from PIL import Image
 sim = sys.argv[1] if len(sys.argv) > 1 else "build/pipsim"
 tmp = tempfile.mkdtemp()
 
-def run(events, secs=1.5, name="x"):
+def run(events, secs=1.5, name="x", mode=("--test-mode",)):  # every app on and blowing heard; mode=(): as shipped
     path = os.path.join(tmp, name + ".png")
-    out = subprocess.run([sim, "--out", path, "--secs", str(secs), "--events", events],
+    out = subprocess.run([sim, "--out", path, "--secs", str(secs), "--events", events, *mode],
                          check=True, capture_output=True, text=True).stdout
     status = dict(re.findall(r"(\w+)=(\S*)", out.splitlines()[-1]))
     # brightness = the strongest channel, so tinted eyes (red rage, green envy) still count as eyes
@@ -308,6 +308,14 @@ for t in range(4):
 _, st = run("0.1:H1 0.2:odice 0.8:ogames 1.4:a0,0,-1 4.9:a0,1,0 5.1:J38", 5.5)
 ok &= check("games opened from inside an app, then face down: no crash, back on Pip", st["screen"] == "pip", st)
 
+# as shipped: some apps are hidden and blowing is off
+_, st = run("0.2:otimer", 0.8, mode=())
+ok &= check("as shipped: a hidden app does not open", st["screen"] == "pip" and st["blow"] == "0", st)
+_, st = run("0.2:oclock", 0.8, mode=())
+ok &= check("as shipped: a visible one does", st["screen"] == "clock", st)
+_, st = run("0.1:V35 0.5:Q", 1.5, mode=())
+ok &= check("as shipped: blowing does nothing", st["reaction"] != "blown", st)
+
 # Диагностика: the terminal layouts drive the same apps through the buttons the hints promise
 _, st = run("0.1:H3 0.2:P 0.5:d233,300 0.55:m233,260 0.6:m233,244 0.9:u 1.5:P", 1.9)
 ok &= check("Диагностика list: drag up a row, top button opens the focused app -> care", st["screen"] == "care", st)
@@ -424,7 +432,7 @@ ok &= check("voice: 16 sounds audible, ending, pitched right (voice_test)", r.re
 import wave, struct
 def loudness(events, secs, windows):
     path = os.path.join(tmp, "v.wav")
-    subprocess.run([sim, "--out", os.path.join(tmp, "v.png"), "--wav", path, "--secs", str(secs), "--events", events], check=True, capture_output=True)
+    subprocess.run([sim, "--out", os.path.join(tmp, "v.png"), "--wav", path, "--secs", str(secs), "--events", events, "--test-mode"], check=True, capture_output=True)
     w = wave.open(path); d = struct.unpack(f"<{w.getnframes()}h", w.readframes(w.getnframes()))
     return [(sum(x * x for x in d[int(a * 16000):int(b * 16000)]) / max(1, int((b - a) * 16000))) ** .5 for a, b in windows]
 quiet, poked = loudness("0.5:d233,233 0.55:u", 1.0, [(0, .45), (.5, .8)])
@@ -446,7 +454,7 @@ try:
         ev = f"0.1:H{theme} 0.2:oqr"
         for k in range(len(links)):
             path = os.path.join(tmp, f"qr{k}.png")
-            subprocess.run([sim, "--out", path, "--secs", str(0.6 + k * 0.6), "--events", ev], check=True, capture_output=True)
+            subprocess.run([sim, "--out", path, "--secs", str(0.6 + k * 0.6), "--events", ev, "--test-mode"], check=True, capture_output=True)
             got = cv2.QRCodeDetector().detectAndDecode(cv2.imread(path))[0]
             ok &= check(f"theme {theme}: QR {k + 1} scans to {links[k]}", got == links[k], got)
             t = 0.6 + k * 0.6  # swipe left to the next code

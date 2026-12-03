@@ -45,3 +45,7 @@ void shell_battery(int percent, bool charging); /* from the power chip; -1 = unk
 int shell_battery_level(bool *charging);        /* -1 = unknown */
 const char *shell_battery_text(void);           /* "82%", "82%+" while charging, "--" */
 lv_draw_buf_t *shell_icon(int icon);   /* the carousel's icon sprite, to reuse inside an app */
+
+/* Bit mask of visible app registry entries; indices stay stable across menu layouts. */
+uint32_t shell_app_visibility(void);
+void shell_app_visibility_set(uint32_t mask);
