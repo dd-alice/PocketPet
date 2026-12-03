@@ -151,13 +151,16 @@ int main(int argc, char **argv)
     char *events = NULL;
     float secs = 4;
     int fps = 30;
-    for (int i = 1; i + 1 < argc; i += 2) {
-        if (!strcmp(argv[i], "--out")) out = argv[i + 1];
-        else if (!strcmp(argv[i], "--secs")) secs = atof(argv[i + 1]);
-        else if (!strcmp(argv[i], "--fps")) fps = atoi(argv[i + 1]);
-        else if (!strcmp(argv[i], "--events")) events = argv[i + 1];
-        else if (!strcmp(argv[i], "--wav")) wav = argv[i + 1];
-        else { fprintf(stderr, "unknown option %s\n", argv[i]); return 2; }
+    bool test_mode = false;
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--test-mode")) { test_mode = true; continue; }
+        if (i + 1 >= argc) { fprintf(stderr, "missing value for %s\\n", argv[i]); return 2; }
+        if (!strcmp(argv[i], "--out")) out = argv[++i];
+        else if (!strcmp(argv[i], "--secs")) secs = atof(argv[++i]);
+        else if (!strcmp(argv[i], "--fps")) fps = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--events")) events = argv[++i];
+        else if (!strcmp(argv[i], "--wav")) wav = argv[++i];
+        else { fprintf(stderr, "unknown option %s\\n", argv[i]); return 2; }
     }
     if (argc == 2 && !strcmp(argv[1], "--list")) { /* every mood, and fail if one has no table entry */
         for (int i = 0; i < PIP_MOOD_COUNT; i++) {
