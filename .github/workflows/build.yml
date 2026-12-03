@@ -1,0 +1,45 @@
+name: Build and test PocketPet
+
+on:
+  push:
+    branches:
+      - feature/app-visibility-and-pip-settings
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  simulator:
+    name: Portable UI build and smoke tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build
+          python3 -m pip install --user pillow
+      - name: Configure simulator
+        run: cmake -S sim -B build -G Ninja
+      - name: Build simulator and unit tests
+        run: cmake --build build --parallel
+      - name: Run smoke tests
+        run: python3 sim/check.py
+
+  firmware:
+    name: ESP32-S3 firmware build (ESP-IDF 5.5)
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:v5.5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Build firmware
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          idf.py build
+        working-directory: firmware
