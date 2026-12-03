@@ -347,7 +347,8 @@ static struct {
 } pw = {.after = 30};
 void pip_power(int seconds) { pw.after = seconds < 0 ? 0 : seconds, pw.idle = 0; }
 int pip_power_after(void) { return pw.after; }
-void pip_hold_awake(bool on) { pw.hold = on; }int pip_display_level(void) { return s.dark ? 0 : pw.dim ? 25 : 100; }
+void pip_hold_awake(bool on) { pw.hold = on; }
+int pip_display_level(void) { return s.dark ? 0 : pw.dim ? 25 : 100; }
 
 static void light_up(void)
 {
@@ -696,7 +697,8 @@ static void update(float dt)
         s.tgy = ny;
         s.idle_roll = lv_rand(0, 100) < 25 ? frand(-0.12f, 0.12f) : 0; /* curious head tilt now and then */
         s.next_look = frand(0.5f, 2.2f) / rate;
-    }    if (awake && rate >= 0.2f && (s.next_micro -= dt) <= 0) {
+    }
+    if (awake && rate >= 0.2f && (s.next_micro -= dt) <= 0) {
         s.micro_x = frand(-0.08f, 0.08f);
         s.micro_y = frand(-0.06f, 0.06f);
         s.next_micro = frand(0.15f, 0.5f);
@@ -1045,7 +1047,8 @@ void pip_create(lv_obj_t *parent)
     lv_obj_add_flag(s.canvas, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(s.canvas, touch_cb, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(s.canvas, touch_cb, LV_EVENT_PRESSING, NULL);
-    lv_obj_add_event_cb(s.canvas, touch_cb, LV_EVENT_RELEASED, NULL);    lv_obj_add_event_cb(s.canvas, touch_cb, LV_EVENT_PRESS_LOST, NULL);
+    lv_obj_add_event_cb(s.canvas, touch_cb, LV_EVENT_RELEASED, NULL);
+    lv_obj_add_event_cb(s.canvas, touch_cb, LV_EVENT_PRESS_LOST, NULL);
     dev_create(parent); /* over the canvas */
 
     s.face.color = 0xFFFF;
