@@ -30,9 +30,9 @@ static uint32_t next(uint32_t *s) /* xorshift32: deterministic, and saved with t
 static float rnd(uint32_t *s, float a, float b) { return a + (b - a) * (next(s) % 10000) / 10000.0f; }
 
 pet_tune_t pet_tune = {
-    .urges = {{0, .10f, PIP_ANGRY, PIP_FURIOUS},      {0, .22f, PIP_ANNOYED, PIP_BELLIGERENT}, /* hangry */
+    .urges = {{0, .10f, PIP_ANGRY, PIP_FURIOUS},      {0, .22f, PIP_HUNGRY, PIP_ANNOYED},       /* hungry, and left so: cross */
               {1, .12f, PIP_EXHAUSTED, PIP_DULL},     {1, .25f, PIP_TIRED, PIP_SLEEPY},
-              {3, .10f, PIP_LONELY, PIP_DESPONDENT},  {3, .22f, PIP_HURT, PIP_SAD},
+              {3, .10f, PIP_LONELY, PIP_CRY},  {3, .22f, PIP_HURT, PIP_SAD},
               {2, .12f, PIP_BORED, PIP_CYNICAL},      {4, .10f, PIP_GLOOMY, PIP_NERVOUS}}, /* cooped up, restless */
     .great = 0.55f, .good = 0.25f, .meh = -0.1f, .hyst = 0.05f, .evening_h = 20,
     .stale = 30, .drift = 0.08f,
@@ -157,7 +157,7 @@ int pet_event(pet_t *p, int ev)
         bool stuffed = p->food > k->full_line, again = stuffed && p->stuffed_at && p->last - p->stuffed_at < (int64_t)k->disgust_s;
         p->food = clamp01(p->food + 0.4f), p->fun = clamp01(p->fun + 0.05f);
         if (stuffed) p->stuffed_at = p->last;
-        return again ? PIP_DISGUSTED : stuffed ? PIP_NAUSEOUS : PIP_CONTENT;
+        return again ? PIP_DISGUSTED : stuffed ? PIP_NAUSEOUS : PIP_FULL;
     }
     case PET_PLAY: {
         if (p->energy < k->play_tired) return PIP_NO; /* too tired to play */
@@ -179,19 +179,19 @@ int pet_event(pet_t *p, int ev)
         if (!p->asleep) return -1;
         bool again = p->woke_at && p->last - p->woke_at < (int64_t)(k->rewake_min * 60);
         p->asleep = p->bedded = false, p->annoy += 1, p->up_until = p->last + 10 * 60, p->woke_at = p->last;
-        return again ? PIP_INDIGNANT : p->energy < 0.5f ? PIP_ANNOYED : PIP_SURPRISED;
+        return again ? PIP_INDIGNANT : p->energy < 0.5f ? PIP_ANNOYED : PIP_WAKING;
     }
     case PET_SLEEP: p->asleep = p->bedded = true, p->after_mood = -1; return -1;
     case PET_SEEN: {
         float away = p->unseen;
         p->unseen = 0;
         if (p->asleep || away < k->away_h) return -1;
-        return p->love < k->sulk_love ? after(p, PIP_HURT, k->after_sulk, PET_AFTER_SULK) /* left alone: sulks */
+        return p->love < k->sulk_love ? after(p, p->love < k->sulk_love * 0.5f ? PIP_CRY : PIP_HURT, k->after_sulk, PET_AFTER_SULK) /* left alone: sulks, or cries */
                                       : (after(p, PIP_HAPPY, k->after_missed, PET_AFTER_MISSED), PIP_LOVE); /* missed you */
     }
     case PET_WIN: played(p); return after(p, PIP_SMUG, k->after_win, PET_AFTER_WIN);
     case PET_LOSE: played(p); after(p, PIP_INDIGNANT, k->after_lose, PET_AFTER_LOSE); return PIP_NO; /* "no way!", then sulks */
-    case PET_RECORD: return after(p, PIP_AMAZED, k->after_record, PET_AFTER_RECORD);
+    case PET_RECORD: return after(p, PIP_INSPIRED, k->after_record, PET_AFTER_RECORD);
     case PET_FRIGHT: after(p, PIP_AFRAID, k->after_fright, PET_AFTER_FRIGHT); return -1;
     case PET_FLOOD: return after(p, PIP_DISMAYED, k->after_flood, PET_AFTER_FLOOD);
     case PET_FED_UP: {
@@ -307,16 +307,16 @@ int pet_mood_why(const pet_t *p, int tz_min, pet_why_t *why)
     if ((hour >= 22 || hour < 6) && p->energy < 0.5f) return out(why, PET_WHY_NIGHT, 0, p->energy, hold, PIP_SLEEPY);
 
     /* what he is doing: still waking up, out on a walk, on the charger */
-    if (p->woke_at && now - p->woke_at < (int64_t)(k->waking_min * 60)) return out(why, PET_WHY_SITU, PET_SITU_WAKING, 0, hold, PIP_SLEEPY);
-    if (p->stride > k->walk_now) return out(why, PET_WHY_SITU, PET_SITU_WALK, p->stride, hold, slot % 2 ? PIP_AMAZED : PIP_CURIOUS);
+    if (p->woke_at && now - p->woke_at < (int64_t)(k->waking_min * 60)) return out(why, PET_WHY_SITU, PET_SITU_WAKING, 0, hold, PIP_WAKING);
+    if (p->stride > k->walk_now) return out(why, PET_WHY_SITU, PET_SITU_WALK, p->stride, hold, slot % 2 ? PIP_INSPIRED : PIP_CURIOUS);
     if (p->charging && now - p->charge_since > 60) return out(why, PET_WHY_SITU, PET_SITU_CHARGE, 0, hold, PIP_COMFY);
 
     /* otherwise, how good life is picks the palette (it sticks a little: no flicking across a line), the evening calms
        it down, and the clock picks a mood from it every 5 minutes, never the same twice running */
     static const pick_t pools[8][6] = {
         {{PIP_HAPPY, 3}, {PIP_CHEEKY, 2}, {PIP_CURIOUS, 2}, {PIP_AMAZED, 2}, {PIP_CONTENT, 2}, {PIP_SMUG, 1}},
-        {{PIP_CONTENT, 3}, {PIP_COMFY, 2}, {PIP_CURIOUS, 2}, {PIP_AMAZED, 1}, {PIP_NEUTRAL, 2}, {PIP_CHEEKY, 1}},
-        {{PIP_NEUTRAL, 3}, {PIP_SKEPTICAL, 2}, {PIP_CURIOUS, 2}, {PIP_SUSPICIOUS, 2}, {PIP_BORED, 1}, {PIP_CYNICAL, 1}},
+        {{PIP_CONTENT, 3}, {PIP_COMFY, 2}, {PIP_CURIOUS, 2}, {PIP_AMAZED, 1}, {PIP_NEUTRAL, 2}, {PIP_THINK, 1}},
+        {{PIP_NEUTRAL, 3}, {PIP_SKEPTICAL, 2}, {PIP_CURIOUS, 2}, {PIP_SUSPICIOUS, 2}, {PIP_BORED, 1}, {PIP_THINK, 1}},
         {{PIP_SAD, 3}, {PIP_DESPONDENT, 2}, {PIP_GLOOMY, 2}, {PIP_CYNICAL, 1}, {PIP_DISMAYED, 1}, {PIP_HURT, 1}},
         /* the evening */
         {{PIP_HAPPY, 2}, {PIP_CONTENT, 3}, {PIP_COMFY, 2}, {PIP_CHEEKY, 1}, {PIP_SMUG, 1}, {PIP_LOVE, 1}},

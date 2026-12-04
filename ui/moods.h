@@ -18,5 +18,7 @@ enum {
     PIP_YES, PIP_NO,
     /* a fit of its own, played over time (pip.c sneeze()) */
     PIP_SNEEZE,
+    /* the 1.5 faces */
+    PIP_LAUGH, PIP_CRY, PIP_WAKING, PIP_FULL, PIP_HUNGRY, PIP_THINK, PIP_INSPIRED,
     PIP_MOOD_COUNT
 };

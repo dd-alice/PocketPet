@@ -22,14 +22,16 @@ def run(events, secs=1.5, name="x", mode=("--test-mode",)):  # every app on and 
     return img, status
 
 def pupils(img):
-    """centroid of the emerald pupil pixels (#059669, ui/pip.c), which is where Pip is looking"""
-    def g(x, y):
-        r, gr, b = img.rgb.getpixel((x, y))
-        return r < 30 and 130 < gr < 170 and 85 < b < 130
-    # solid patches only: stray antialiased pixels do not count
-    inside = lambda x, y: (x - 233) ** 2 + (y - 233) ** 2 < 225 ** 2  # the glass, without the bezel
-    pts = [(x, y) for y in range(3, 463, 2) for x in range(3, 463, 2) if inside(x, y) and all(g(x + dx, y + dy) for dx, dy in
-           ((0, 0), (3, 0), (-3, 0), (0, 3), (0, -3)))]
+    """centroid of the black pupil pixels inside the white eyes, which is where Pip is looking"""
+    px = img.rgb.load()
+    def white(x, y):
+        r, g, b = px[x, y]
+        return r > 150 and abs(r - g) < 25 and abs(r - b) < 25
+    def pupil(x, y):
+        return max(px[x, y]) < 12 and all(any(white(x + dx * k, y + dy * k) for k in range(4, 61, 4))
+                                          for dx, dy in ((1, 0), (-1, 0), (0, -1)))
+    pts = [(x, y) for y in range(65, 400, 2) for x in range(65, 400, 2) if pupil(x, y)]
+    if not pts: return 0, 0
     return sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
 
 def eyes(img):
@@ -55,7 +57,7 @@ ok &= check("stays inside the screen", all(e[2] < 231 for e in (left, right, up)
 # tilt the right side down: accelerometer x goes negative, eyes slide right
 still, _ = run("0:a0,1,0", 1.5, "still")
 tilted, _ = run("0:a0,1,0 0.5:a-0.5,0.87,0", 1.5, "tilted")
-ok &= check("tilt moves the gaze downhill", pupils(tilted)[0] > pupils(still)[0] + 15, (pupils(still), pupils(tilted)))
+ok &= check("tilt moves the gaze downhill", pupils(tilted)[0] > pupils(still)[0] + 10, (pupils(still), pupils(tilted)))
 eco_still, _ = run("0:E1 0:a0,1,0", 1.5, "eco_still")
 eco_tilted, _ = run("0:E1 0:a0,1,0 0.5:a-0.5,0.87,0", 1.5, "eco_tilted")
 ok &= check("energy saving: the eyes ignore the tilt", abs(pupils(eco_tilted)[0] - pupils(eco_still)[0]) < 5, (pupils(eco_still), pupils(eco_tilted)))
@@ -69,7 +71,7 @@ ok &= check("shake -> dizzy", st["mood"] == "dizzy", st)
 _, st = run("0.2:a0,0,-1", 2.0)
 ok &= check("face down -> asleep", st["mood"] == "asleep" and st["face_down"] == "1", st)
 _, st = run("0.2:a0,0,-1 1.6:a0,1,0", 2.0)
-ok &= check("turned back up -> surprised", st["mood"] == "surprised", st)
+ok &= check("turned back up -> waking", st["mood"] == "waking", st)
 img, st = run("0.2:a0,0,-1", 3.0)
 ok &= check("face down a second asleep -> the screen goes dark", st["display"] == "0" and eyes(img)[2] == 0, st)
 img, st = run("0.2:a0,0,-1 2.6:a0,1,0", 3.0)
@@ -99,6 +101,9 @@ _, st = run("0.15:d150,233 " + stroke, 1.5)
 ok &= check("stroke -> pet (happy)", st["mood"] == "happy", st)
 _, st = run("0.15:d150,233 " + stroke, 3.8)
 ok &= check("long stroke -> love", st["mood"] == "love", st)
+longer = " ".join(f"{0.2 + i * 0.05:.2f}:m{150 if i % 8 < 4 else 320},233" for i in range(150))
+_, st = run("0.15:d150,233 " + longer, 7.5)
+ok &= check("stroked on and on -> laughs", st["mood"] == "laugh" and st["reaction"] == "laughs", st)
 _, st = run("0.2:p1", 1.0)
 ok &= check("bottom button (BOOT) -> meet (curious)", st["mood"] == "curious", st)
 _, st = run("0.2:p1", 2.0)
@@ -157,7 +162,7 @@ ok &= check("dropped (free fall) -> shocked, then afraid", st["reaction"] == "dr
 _, st = run("0.2:a0,0,-1 1.6:a0,1,0 2.0:a0,0,-1 3.4:a0,1,0", 4.0)
 ok &= check("put to bed and picked up twice in a row -> indignant", st["reaction"] == "woke" and st["mood"] == "indignant", st)
 _, st = run("0.2:a0,0,-1 1.6:a0,1,0", 4.0)
-ok &= check("just woken: sleepy for a while (situation)", st["mood"] == "sleepy" and st["why"] == "6.0", st)
+ok &= check("just woken: waking for a while (situation)", st["mood"] == "waking" and st["why"] == "6.0", st)
 _, st = run("0.1:H3 0.2:L2 0.4:N 0.5:N 0.6:N", 1.2)
 ok &= check("three notifications at once -> dismayed", st["reaction"] == "flood" and st["mood"] == "dismayed" and st["why"] == "3.4", st)
 _, st = run("0.1:H3 0.2:L2 0.4:N 6:N 12:N", 12.5)
@@ -341,16 +346,25 @@ img, _ = run("0.1:H1 0.15:J7 0.2:P", 0.9, mode=())
 low = sum(1 for y in range(24, 58) for x in range(160, 310) if img.getpixel((x, y)) > 150)
 ok &= check("menu: the battery icon and percent at the top, following the level", full > 100 and low > 40 and full != low, (full, low))
 
-# the cat face: a pink nose under the eyes, emerald slit pupils taller than wide
-img, _ = run("0:nneutral 0.1:d233,260", 1.8, "cat")
-def pink(x, y):
-    r, g, b = img.rgb.getpixel((x, y))
-    return r > 180 and g < 20 and 85 < b < 110
-nose = sum(pink(x, y) for x in range(215, 252, 2) for y in range(250, 420, 2))
-green = [(x, y) for y in range(60, 400) for x in range(30, 233) if (lambda c: c[0] < 30 and 130 < c[1] < 170 and 85 < c[2] < 130)(img.rgb.getpixel((x, y)))]
-size = (max(p[0] for p in green) - min(p[0] for p in green), max(p[1] for p in green) - min(p[1] for p in green)) if green else (0, 0)
-ok &= check("cat face: a nose between and under the eyes", nose > 120, nose)
-ok &= check("cat face: the pupil is a narrow upright slit", size[1] > 1.7 * size[0] > 0, size)
+# the face of the design: white domes with black oval pupils, pink cheeks, a nose between and under them
+img, _ = run("0:nneutral 0.1:d233,260", 1.8, "face")
+def count(img, want, x0, x1, y0, y1):
+    return sum(max(abs(a - b) for a, b in zip(img.rgb.getpixel((x, y)), want)) < 14 for x in range(x0, x1, 2) for y in range(y0, y1, 2))
+nose, cheeks = count(img, (239, 166, 198), 205, 262, 230, 350), count(img, (222, 113, 156), 40, 200, 220, 350)
+ok &= check("face: a nose in the middle, cheeks at the sides", nose > 200 and cheeks > 200, (nose, cheeks))
+ok &= check("face: black pupils in the white eyes", pupils(img) != (0, 0), pupils(img))
+# every new face draws, with its sign, inside the glass
+for mood, sign in (("laugh", (255, 214, 57)), ("cry", (140, 210, 247)), ("waking", (255, 214, 57)), ("full", (247, 97, 165)),
+                   ("hungry", (214, 166, 255)), ("think", (214, 166, 255)), ("inspired", (255, 214, 57))):
+    img, st = run(f"0:n{mood}", 3.2, mood)
+    n = count(img, sign, 0, 466, 0, 466)
+    ok &= check(f"new face {mood}: shown with its sign, inside the screen", st["mood"] == mood and n > 40 and eyes(img)[2] < 233, (st["mood"], n, eyes(img)[2]))
+# the signs move for a couple of seconds and then hold still
+def sign_pixels(secs):
+    img, _ = run("0:nasleep", secs, "zzz")
+    return count(img, (214, 166, 255), 233, 466, 0, 200)
+a = sign_pixels(0.4)
+ok &= check("the signs appear one by one", a < sign_pixels(3.0), a)
 
 # Диагностика: the terminal layouts drive the same apps through the buttons the hints promise
 _, st = run("0.1:H3 0.2:P 0.5:d233,300 0.55:m233,260 0.6:m233,244 0.9:u 1.5:P", 1.9)

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 KeyPet: firmware for a Waveshare ESP32-S3-Touch-AMOLED-1.75C keychain (466×466 round AMOLED, CO5300 over QSPI,
 CST9217 touch, QMI8658 accelerometer, AXP2101 power, ES8311 speaker, ES7210 mics, 8 MB PSRAM, 32 MB flash).
-The character is **Pip** (a cat face: white eyes with emerald slit pupils and a nose, moods driven by a tamagotchi model), plus a menu of apps and an iPhone link
+The character is **Pip** (a flat cartoon face: white dome eyes with black pupils, pink cheeks and a nose, little signs around it; moods driven by a tamagotchi model), plus a menu of apps and an iPhone link
 over BLE. The owner speaks Russian: UI text, commit messages and replies are in Russian.
 
 ## Three targets, one UI
@@ -62,7 +62,9 @@ in the `storage` partition at 64 KB) — the panel's dev tab saves it as CSV, fo
 ## Architecture worth knowing before editing
 
 **Pip** (`ui/pip.c`): moods are a table of eye shapes + behaviour (`moods[]`); every frame springs chase the
-target shape, `face.c` rasterizes the two eyes. Base mood comes from `pet.c` (`pet_mood_why`, first match wins:
+target shape, `face.c` fills the face as flat polygons (eyes, pupils, cheeks, nose, tongue, tears and the signs: Zzz,
+sparks, "?"...; a sign moves for `FACE_ACC_S` after the mood appears, then holds still to spare the battery; the eyes'
+white is kept at 225 for the same reason). Base mood comes from `pet.c` (`pet_mood_why`, first match wins:
 asleep → a rare card (stoned/pinkeye, ~once a month) → the body (battery) → an aftertaste of an event (won, lost,
 fright, notification flood, sulking…) → a need under its line (near-equal needs take turns, a long spell shows the
 urge's other face) → tired night → a situation (just woke, walking, charging) → the day's palette by valence, calmer
@@ -107,8 +109,8 @@ In the sim the computer is `fakephone.c` too (event `X0/1/2`, `B<s>` holds the b
 (RGB565_SWAPPED), flush waits for the panel's TE pulse and streams dirty rows in 8 KB DMA chunks at 80 MHz QSPI;
 LVGL on core 0, the face renderer splits rows across both cores (hot loops in IRAM, `-O2`). Pip's canvas is drawn in
 the panel's byte order (`face_t.swapped`), so LVGL copies it with a plain memcpy; pipsim's display is RGB565_SWAPPED
-too, so the sim runs the same paths. In `face.c` keep libm (`sinf`, `atan2f`, `sqrtf`, `fminf`…) out of per-pixel code:
-use `sin_fast`/`atan2_fast`/`sqrt_fast`/`mn`/`mx`.
+too, so the sim runs the same paths. In `face.c` the trigonometry belongs to building the polygons (once a frame);
+the per-pixel code (`sample`, `fill_row`) stays plain adds and compares, without libm.
 The status log every 5 s prints fps, render ms, face ms, free internal/PSRAM and the worst frame of those 5 s with
 what was on screen (`pip_frame_worst`; also `fw` in `@S`) — check it after visual changes.
 
