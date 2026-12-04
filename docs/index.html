@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Пип — панель</title>
+<title>Тавуни — панель</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -131,7 +131,7 @@ details p{margin:8px 0 0}
 <body>
 <div class="app">
   <aside class="rail">
-    <div class="brand"><h1>Пип</h1><span>панель брелока</span></div>
+    <div class="brand"><h1>Тавуни</h1><span>панель брелока</span></div>
 
     <div class="device">
       <div class="screen" aria-hidden="true"><div class="eyes"><i></i><i></i></div></div>
@@ -165,7 +165,7 @@ details p{margin:8px 0 0}
     <section data-tab="settings">
       <div class="head"><div>
         <h2>Настройки</h2>
-        <p id="needlink">Подключи Пипа кнопкой «Подключить по кабелю»: его текущие настройки загрузятся сюда. Изменения сохраняются в самом брелоке.</p>
+        <p id="needlink">Подключи Тавуни кнопкой «Подключить по кабелю»: его текущие настройки загрузятся сюда. Изменения сохраняются в самом брелоке.</p>
       </div></div>
 
       <div class="cards">
@@ -189,7 +189,7 @@ details p{margin:8px 0 0}
 
         <div class="card wide">
           <h3>Ссылки для Quick QR <b>· до четырёх</b></h3>
-          <p class="muted">Пип покажет их QR-кодами, листаются свайпом. Ссылки на Telegram и Instagram получат значок в центре кода.</p>
+          <p class="muted">Тавуни покажет их QR-кодами, листаются свайпом. Ссылки на Telegram и Instagram получат значок в центре кода.</p>
           <div class="links" id="links">
             <div class="link head-row"><span></span><span>Название</span><span>Подпись</span><span>Ссылка</span></div>
           </div>
@@ -198,9 +198,9 @@ details p{margin:8px 0 0}
 
         <div class="card">
           <h3>Экран и батарея</h3>
-          <div class="toggle"><div>Режим энергосбережения<small>не больше 20 кадров в секунду, глаза не катаются от наклона, микрофон выключен, во сне выключается Bluetooth (уведомления придут, когда Пип проснётся)</small></div>
+          <div class="toggle"><div>Режим энергосбережения<small>не больше 20 кадров в секунду, глаза не катаются от наклона, микрофон выключен, во сне выключается Bluetooth (уведомления придут, когда Тавуни проснётся)</small></div>
             <label class="switch"><input type="checkbox" id="eco" aria-label="Режим энергосбережения"><span></span></label></div>
-          <div><label for="power">Засыпать, если Пипа не трогать</label>
+          <div><label for="power">Засыпать, если Тавуни не трогать</label>
             <select id="power">
               <option value="15">через 15 секунд (дольше всего работает)</option>
               <option value="30">через 30 секунд</option>
@@ -225,11 +225,11 @@ details p{margin:8px 0 0}
               <option value="2">Выключены: текст не приходит вообще</option>
             </select></div>
           <p class="muted">Коды, пароли и банки брелок не сохраняет ни в каком режиме.</p>
-          <p class="muted"><b style="color:var(--text)">Подключить iPhone:</b> Настройки → Bluetooth → Pip, затем подтверди код на брелоке верхней кнопкой.</p>
+          <p class="muted"><b style="color:var(--text)">Подключить iPhone:</b> Настройки → Bluetooth → Tavuni, затем подтверди код на брелоке верхней кнопкой.</p>
         </div>
 
         <div class="card wide">
-          <h3>Что Пип замечает</h3>
+          <h3>Что Тавуни замечает</h3>
           <div class="toggles" id="feats"></div>
         </div>
         <div class="card wide">
@@ -242,7 +242,7 @@ details p{margin:8px 0 0}
 
     <section data-tab="flash" hidden>
       <div class="head"><div>
-        <h2>Прошить или обновить Пипа</h2>
+        <h2>Прошить или обновить Тавуни</h2>
         <p id="fwinfo"></p>
       </div></div>
       <div class="cards">
@@ -268,7 +268,7 @@ details p{margin:8px 0 0}
     <section data-tab="dev" hidden>
       <div class="head"><div>
         <h2>Для разработчиков</h2>
-        <p>Почему у Пипа такое настроение (дерево эмоций), история за сутки, показ любой эмоции, ручки всех правил.</p>
+        <p>Почему у Тавуни такое настроение (дерево эмоций), история за сутки, показ любой эмоции, ручки всех правил.</p>
       </div></div>
       <div class="cards">
         <div class="card">
@@ -278,12 +278,12 @@ details p{margin:8px 0 0}
         </div>
         <div class="card">
           <h3>Режим разработчика</h3>
-          <p class="muted">Каркас глаз, взгляд, области перерисовки и цифры поверх Пипа, прямо на экране брелока.</p>
+          <p class="muted">Каркас глаз, взгляд, области перерисовки и цифры поверх Тавуни, прямо на экране брелока.</p>
           <div class="row"><button id="devOn">Включить</button><button id="devOff">Выключить</button></div>
         </div>
         <div class="card">
           <h3>Лог батареи</h3>
-          <p class="muted">Пип каждую минуту пишет заряд и напряжение в свою память (~17 часов). Зарядить до 100%, отключить кабель, дождаться, пока сядет, подключить и скачать.</p>
+          <p class="muted">Тавуни каждую минуту пишет заряд и напряжение в свою память (~17 часов). Зарядить до 100%, отключить кабель, дождаться, пока сядет, подключить и скачать.</p>
           <div class="row"><button id="batGet">Скачать CSV</button><button id="batClear">Очистить</button><span class="saved" id="batState"></span></div>
         </div>
       </div>
@@ -298,9 +298,9 @@ const FEATS = [
   [0, 'Тряска', 'встряхнёшь — закружится голова'],
   [1, 'Подуть', 'подуешь в микрофон — зажмурится'],
   [2, 'Сон экраном вниз', 'положишь экраном вниз — уснёт и погасит экран'],
-  [3, 'Звук', 'Пип пищит, мурчит и ворчит'],
+  [3, 'Звук', 'Тавуни пищит, мурчит и ворчит'],
   [4, 'Зарядка = еда', 'на зарядке радуется и наедается'],
-  [5, 'Изменение потребностей со временем', 'со временем меняются потребности Пипа'],
+  [5, 'Изменение потребностей со временем', 'со временем меняются потребности Тавуни'],
   [6, 'Громкие звуки', 'хлопок рядом его пугает'],
 ];
 const APPS = [
@@ -406,7 +406,7 @@ $('usb').onclick = async () => {
 $('ble').onclick = async () => {
   const SVC = '50495044-4247-4b45-5950-455400000001', RX = '50495044-4247-4b45-5950-455400000002', TX = '50495044-4247-4b45-5950-455400000003';
   try {
-    const dev = await navigator.bluetooth.requestDevice({filters: [{name: 'Pip'}], optionalServices: [SVC]});
+    const dev = await navigator.bluetooth.requestDevice({filters: [{name: 'Tavuni'}, {name: 'Pip'}], optionalServices: [SVC]});
     const svc = await (await dev.gatt.connect()).getPrimaryService(SVC);
     const tx = await svc.getCharacteristic(TX);
     ble = await svc.getCharacteristic(RX);
@@ -423,7 +423,7 @@ $('ble').onclick = async () => {
     send('config');
   } catch (e) { if (e.name !== 'NotFoundError') state('Bluetooth: ' + e.message, false); }
 };
-setInterval(() => { if ((port || ble) && Date.now() - alive > 4000 && alive) state('Пип не отвечает — переподключи', false); }, 1000);
+setInterval(() => { if ((port || ble) && Date.now() - alive > 4000 && alive) state('Тавуни не отвечает — переподключи', false); }, 1000);
 
 /* ---------- settings ---------- */
 for (let i = 0; i < 4; i++) $('links').insertAdjacentHTML('beforeend',
@@ -493,7 +493,7 @@ $('flash').onclick = async () => {
     /* ask Pip to show "Обновление" first: the screen keeps that frame while the chip is in the flasher.
        Firmware that is not Pip's (a factory one, an empty chip) never answers: then just go on after a few seconds. */
     if (!port) await openPort(await navigator.serial.requestPort({filters: [{usbVendorId: 0x303a}]}));
-    $('flashState').textContent = 'Связываюсь с Пипом...';
+    $('flashState').textContent = 'Связываюсь с Тавуни...';
     for (let t = 0; !cfg && t < 60; t++) await new Promise(r => setTimeout(r, 100));
     if (cfg) { await send('update'); await new Promise(r => setTimeout(r, 600)); }
     const p = await closePort();
@@ -523,7 +523,7 @@ $('flash').onclick = async () => {
     await transport.disconnect();
     transport = null;
     $('prog').style.width = '100%';
-    $('flashState').textContent = 'Готово! Пип перезагружается. Через несколько секунд нажми «Подключить по кабелю», чтобы настроить его.';
+    $('flashState').textContent = 'Готово! Тавуни перезагружается. Через несколько секунд нажми «Подключить по кабелю», чтобы настроить его.';
     state('Не подключён', false);
   } catch (e) {
     try { if (transport) await transport.disconnect(); } catch (x) {} /* free the port for the next try */
