@@ -60,7 +60,7 @@
 </style>
 </head>
 <body>
-<div id="view"><div id="hint">Мышь на экране — палец: свайп по Пипу — меню, двойной тап по пустому месту в меню — к Пипу, свайп вниз в приложении — назад · тяни за корпус — наклон · колесо — зум · боковые кнопки: верхняя — меню / открыть, нижняя — назад / знакомство</div></div>
+<div id="view"><div id="hint">Мышь на экране — палец: свайп по Тавуни — меню, двойной тап по пустому месту в меню — к Тавуни, свайп вниз в приложении — назад · тяни за корпус — наклон · колесо — зум · боковые кнопки: верхняя — меню / открыть, нижняя — назад / знакомство</div></div>
 <div id="panel">
   <div class="row">
     <canvas id="preview" width="476" height="476"></canvas>
@@ -87,7 +87,7 @@
 
   <h2>Стиль</h2>
   <div class="grid two" id="themes"></div>
-  <div class="note">Меняет меню и приложения (Пип остаётся прежним). На брелоке — приложение «Стиль» в меню.</div>
+  <div class="note">Меняет меню и приложения (Тавуни остаётся прежним). На брелоке — приложение «Стиль» в меню.</div>
 
   <h2>iPhone (поддельный)</h2>
   <div class="grid" id="phone">
@@ -127,7 +127,7 @@
     <button id="plus8">+8 часов</button>
     <button id="newpet">Новый питомец</button>
   </div>
-  <div class="note">Пип сохраняется в браузере и живёт, пока вкладка закрыта: вернёшься через час — он проголодается.</div>
+  <div class="note">Тавуни сохраняется в браузере и живёт, пока вкладка закрыта: вернёшься через час — он проголодается.</div>
 
   <h2>Голос</h2>
   <div class="grid" id="voices"></div>
@@ -454,7 +454,7 @@ setInterval(() => { /* what the keychain asked the phone to do */
   if (htext !== hostLast) hostLog.textContent = hostLast = htext;
 }, 200);
 
-const SCREENS = { pair: 'сопряжение', call: 'звонок', banner: 'уведомление', style: 'стиль', pip: 'Пип', menu: 'меню', stopwatch: 'секундомер', badge: 'бейдж', clock: 'часы', care: 'Пип: забота', qr: 'Quick QR', timer: 'таймер',
+const SCREENS = { pair: 'сопряжение', call: 'звонок', banner: 'уведомление', style: 'стиль', pip: 'Тавуни', menu: 'меню', stopwatch: 'секундомер', badge: 'бейдж', clock: 'часы', care: 'Тавуни: забота', qr: 'Quick QR', timer: 'таймер',
   torch: 'фонарик', ball: 'шарик', notify: 'уведомления', music: 'музыка', camera: 'камера', remote: 'пульт', maze: 'лабиринт',
   games: 'игры', xo: 'крестики-нолики', eight: 'шар-восьмёрка', coin: 'монетка', dice: 'кубик', noise: 'шумомер' };
 const NEEDS = [['food', 'Еда'], ['energy', 'Энергия'], ['fun', 'Веселье'], ['love', 'Внимание'], ['walk', 'Прогулки'], ['dayMood', 'Настроение дня']];
@@ -471,7 +471,7 @@ for (const b of document.querySelectorAll('#speeds [data-speed]')) b.onclick = (
 document.getElementById('plus1').onclick = () => { clockOffset += 3600; };
 document.getElementById('plus8').onclick = () => { clockOffset += 8 * 3600; };
 document.getElementById('newpet').onclick = () => {
-  if (!confirm('Начать с новым Пипом? Текущий забудется.')) return;
+  if (!confirm('Начать с новым Тавуни? Текущий забудется.')) return;
   store.del('keypet.pet'); store.del('keypet.clockOffset'); removeEventListener('pagehide', savePet); location.reload();
 };
 const moodsEl = document.getElementById('moods'), filter = document.getElementById('filter');
@@ -585,7 +585,7 @@ function tick(now) {
     }
     const clock = new Date(simNow() * 1000).toLocaleString('ru-RU', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
     document.getElementById('petinfo').textContent =
-      `время Пипа  ${clock}${timeSpeed > 1 ? '  (×' + timeSpeed + ')' : ''}\n` +
+      `время Тавуни  ${clock}${timeSpeed > 1 ? '  (×' + timeSpeed + ')' : ''}\n` +
       `состояние   ${st.asleep ? 'спит' : 'не спит'}, ${RU[st.mood] || st.mood}${st.auto ? '' : ' (выбрано вручную)'}\n` +
       `экран       ${SCREENS[st.screen] || st.screen}`;
     const f = v => (v >= 0 ? ' ' : '') + v.toFixed(2);

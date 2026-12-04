@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pip debug</title>
+<title>Tavuni debug</title>
 <style>
 :root{--bg:#0b0b0c;--panel:#151517;--line:#26262a;--text:#e8e6e1;--dim:#9a978f;--acc:#ff5a1f;--good:#34c759;--warn:#ff9f0a;--bad:#ff453a;--blue:#5aa9ff}
 *{box-sizing:border-box}
@@ -116,7 +116,7 @@ select{width:auto}
       <button data-c="sleep">уснуть</button><button data-c="wake">разбудить</button>
       <button data-c="rare">редкая карточка</button><button data-c="game 0">выиграл</button><button data-c="game 1">проиграл</button>
       <button data-c="game 2">рекорд</button>
-      <button data-c="btn 0">верхняя</button><button data-c="btn 1">нижняя</button><button data-c="home">к Пипу</button>
+      <button data-c="btn 0">верхняя</button><button data-c="btn 1">нижняя</button><button data-c="home">к Тавуни</button>
       <select id="app"><option value="">открыть…</option></select>
     </div>
   </section>
@@ -209,7 +209,7 @@ $('usb').onclick = async () => {
 };
 $('bt').onclick = async () => {
   try {
-    const dev = await navigator.bluetooth.requestDevice({filters: [{name: 'Pip'}], optionalServices: [SVC]});
+    const dev = await navigator.bluetooth.requestDevice({filters: [{name: 'Tavuni'}, {name: 'Pip'}], optionalServices: [SVC]});
     const srv = await dev.gatt.connect(), svc = await srv.getPrimaryService(SVC);
     const tx = await svc.getCharacteristic(TX);
     bt = await svc.getCharacteristic(RX);
