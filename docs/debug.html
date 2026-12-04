@@ -139,7 +139,7 @@ const POOLS = ['great', 'good', 'meh', 'low'];
 // the palettes as in ui/pet.c pet_mood_why (day, then evening); the number is the weight
 const POOLM = [
   ['happy 3', 'cheeky 2', 'curious 2', 'amazed 2', 'content 2', 'smug 1'], ['content 3', 'comfy 2', 'curious 2', 'amazed 1', 'neutral 2', 'cheeky 1'],
-  ['neutral 3', 'skeptical 2', 'curious 2', 'suspicious 2', 'bored 1', 'cynical 1'], ['sad 3', 'despondent 2', 'gloomy 2', 'cynical 1', 'dismayed 1', 'hurt 1'],
+  ['neutral 3', 'skeptical 2', 'curious 2', 'suspicious 2', 'bored 1', 'think 1'], ['sad 3', 'despondent 2', 'gloomy 2', 'cynical 1', 'dismayed 1', 'hurt 1'],
   ['happy 2', 'content 3', 'comfy 2', 'cheeky 1', 'smug 1', 'love 1'], ['comfy 3', 'content 3', 'neutral 2', 'sleepy 1', 'curious 1', 'skeptical 1'],
   ['neutral 3', 'bored 2', 'skeptical 2', 'sleepy 1', 'cynical 1', 'suspicious 1'], ['sad 3', 'gloomy 3', 'despondent 2', 'lonely 1', 'tired 1', 'cynical 1']];
 const BODY = ['батарея почти пуста → sick', 'две нужды на нуле → sick (по очереди с нуждами)', 'батарея садится → tired', 'батарея ниже нормы → nervous'];
@@ -161,6 +161,7 @@ const KNOB = {
   after_flood: ['послевкусие, с', 'уведомления → dismayed'], after_sulk: ['послевкусие, с', 'обида → hurt'],
   after_missed: ['послевкусие, с', 'вернулись → happy'], after_fed_up: ['послевкусие, с', 'тычки → annoyed'],
   loud_db: ['звук', 'хлопок громче, дБ'], loud_jump: ['звук', 'и выше комнаты на, дБ'], shock_db: ['звук', 'shocked громче, дБ'],
+  sneeze_s: ['чихание', 'сам чихает примерно раз в, с экрана'],
   flood_n: ['уведомления', 'пачка: штук'], flood_s: ['уведомления', 'за, с'],
   furious: ['тычки', 'furious при раздражении ≥'], rage: ['тычки', 'rage ≥'], swear: ['тычки', 'swearing ≥'],
   meet_like: ['знакомство', 'шанс понравиться, %'], meet_shy: ['знакомство', 'доля shy среди «нравится»'],

@@ -39,14 +39,15 @@ static float cloud(float x, float y, const float (*puffs)[3], int n)
 
 void doodle_rain_cloud(uint32_t *px, int w, int h)
 {
-    static const float puffs[][3] = {{40, 50, 24}, {72, 34, 30}, {108, 38, 28}, {134, 52, 22}, {86, 56, 22}};
+    static const float puffs[][3] = {{44, 92, 36}, {88, 70, 46}, {146, 56, 52}, {212, 54, 54}, {274, 60, 50}, {320, 76, 42},
+                                     {360, 94, 34}, {120, 94, 40}, {188, 96, 42}, {256, 96, 40}, {308, 100, 32}};
     memset(px, 0, (size_t)w * h * 4);
     for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++) {
-            float fx = x + 0.5f, fy = y + 0.5f, d = cloud(fx, fy, puffs, 5);
-            float top = clamp01((44 - fy) / 30) * clamp01(-d / 10); /* a little light on top */
-            uint8_t g = (uint8_t)(92 + 36 * top);
-            over(&px[y * w + x], 0xFF000000u | g << 16 | (g + 4) << 8 | (g + 12), clamp01(0.5f - d));
+            float fx = x + 0.5f, fy = y + 0.5f, d = cloud(fx, fy, puffs, sizeof puffs / sizeof puffs[0]);
+            float top = clamp01((80 - fy) / 62) * clamp01(-d / 14); /* a little light on top */
+            uint8_t g = (uint8_t)(88 + 44 * top);
+            over(&px[y * w + x], 0xFF000000u | g << 16 | (g + 4) << 8 | (g + 14), clamp01(0.5f - d));
         }
 }
 

@@ -112,6 +112,15 @@ static void compose(phrase_t *p, int sound)
     case VOICE_TICK: /* not Pip: a short dry click, like a picker wheel's detent */
         add(p, (syl_t){.f0 = 2600, .f1 = 1800, .dur = .014f, .bright = 2, .open = 1, .noise = .6f, .wave = 2, .amp = .5f});
         break;
+    case VOICE_SNEEZE: /* the gaps follow the face: "a" at 0, "a-a" at 0.8, "choo" at 1.7, a sniff at 2.6 */
+        add(p, (syl_t){.f0 = base * .85f, .f1 = base * 1.1f, .dur = .28f, .gap = .52f, .bright = 2.2f, .open = 1.8f, .noise = .1f, .amp = .7f});
+        add(p, (syl_t){.f0 = base * .95f, .f1 = base * 1.15f, .dur = .2f, .gap = .07f, .bright = 2.4f, .open = 1.9f, .noise = .1f, .amp = .8f});
+        add(p, (syl_t){.f0 = base * 1.1f, .f1 = base * 1.65f, .dur = .42f, .gap = .21f, .vib_rate = 12, .vib_depth = .03f, .bright = 2.8f, .open = 2.4f, .noise = .2f});
+        add(p, (syl_t){.f0 = base * 2.4f, .f1 = base * 2.2f, .dur = .09f, .bright = 8, .open = 1.2f, .noise = 2.2f, .amp = 1.3f});
+        add(p, (syl_t){.f0 = base * 2.1f, .f1 = base * .9f, .dur = .24f, .gap = .57f, .bright = 4, .open = 1.8f, .noise = .45f, .amp = 1.2f});
+        add(p, (syl_t){.f0 = base * .8f, .f1 = base * 1.3f, .dur = .1f, .gap = .06f, .bright = 3, .noise = 1.6f, .amp = .45f});
+        add(p, (syl_t){.f0 = base * .9f, .f1 = base * 1.5f, .dur = .12f, .bright = 3, .noise = 1.6f, .amp = .4f});
+        break;
     case VOICE_HMPH:
         add(p, (syl_t){.f0 = base * .5f, .f1 = base * .35f, .dur = .22f, .rough = .5f, .bright = 3, .open = 1.2f, .noise = .25f, .wave = 1});
         break;
@@ -127,7 +136,7 @@ bool voice_busy(void) { return v.pending >= 0 || v.i < v.cur.n; }
 const char *voice_name(int sound)
 {
     static const char *const names[VOICE_COUNT] = {"poke", "happy", "sad", "growl", "oh", "love", "purr", "nom",
-                                                   "burp", "yawn", "dizzy", "derp", "hm", "censor", "alarm", "hmph", "tick"};
+                                                   "burp", "yawn", "dizzy", "derp", "hm", "censor", "alarm", "hmph", "tick", "sneeze"};
     return sound >= 0 && sound < VOICE_COUNT ? names[sound] : "";
 }
 

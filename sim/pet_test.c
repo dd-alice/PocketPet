@@ -48,7 +48,7 @@ int main(void)
     CHECK(!morning.asleep && morning.energy > 0.8f, "up in the morning");
     morning.food = morning.fun = morning.love = morning.walk = 0.8f; /* fed and cuddled: no need speaks over it */
     pet_settle(&morning, 0);
-    CHECK(pet_mood(&morning, 0) == PIP_SLEEPY && why_kind(&morning) == PET_WHY_SITU, "just woke up -> sleepy (situation)");
+    CHECK(pet_mood(&morning, 0) == PIP_WAKING && why_kind(&morning) == PET_WHY_SITU, "just woke up -> waking (situation)");
     pet_update(&p, NOON + 21 * H, 0); /* 09:00 */
     CHECK(!p.asleep && p.energy > 0.8f, "rested and awake at 9 (up at 7)");
 
@@ -62,7 +62,7 @@ int main(void)
         kinds += !seen[m]++;
         CHECK(m == PIP_ANGRY || m == PIP_FURIOUS || m == PIP_ANNOYED || m == PIP_LONELY || m == PIP_DESPONDENT || m == PIP_HURT ||
                   m == PIP_SAD || m == PIP_BORED || m == PIP_CYNICAL || m == PIP_GLOOMY || m == PIP_NERVOUS || m == PIP_SICK ||
-                  m == PIP_DISMAYED || m == PIP_TIRED, /* the low palettes get a turn too */
+                  m == PIP_DISMAYED || m == PIP_TIRED || m == PIP_CRY || m == PIP_HUNGRY, /* the low palettes get a turn too */
               "neglect shows");
     }
     CHECK(seen[PIP_SICK] && kinds >= 4, "neglect: several faces take turns, sick among them");
@@ -76,7 +76,7 @@ int main(void)
     CHECK(pet_event(&p, PET_FEED) == PIP_NAUSEOUS, "overfed");
     CHECK(pet_event(&p, PET_FEED) == PIP_DISGUSTED, "overfed twice in a row -> disgusted");
     p.energy = 0.9f; /* a nap: tired would speak over the walk */
-    CHECK(pet_mood(&p, 0) == PIP_AMAZED || pet_mood(&p, 0) == PIP_CURIOUS, "just walked 3000 steps -> out on a walk");
+    CHECK(pet_mood(&p, 0) == PIP_INSPIRED || pet_mood(&p, 0) == PIP_CURIOUS, "just walked 3000 steps -> out on a walk");
     CHECK(why_kind(&p) == PET_WHY_SITU, "the walk is a situation");
 
     /* play: too tired to, or can't wait to */
@@ -140,7 +140,7 @@ int main(void)
     pet_update(&q, q.last + (int64_t)pet_tune.after_win + 60, 0);
     CHECK(pet_mood(&q, 0) != PIP_SMUG || why_kind(&q) != PET_WHY_AFTER, "the win wears off");
     CHECK(pet_event(&q, PET_LOSE) == PIP_NO && pet_mood(&q, 0) == PIP_INDIGNANT, "lost -> no, then indignant");
-    CHECK(pet_event(&q, PET_RECORD) == PIP_AMAZED && pet_mood(&q, 0) == PIP_AMAZED, "record -> amazed");
+    CHECK(pet_event(&q, PET_RECORD) == PIP_INSPIRED && pet_mood(&q, 0) == PIP_INSPIRED, "record -> inspired");
     pet_event(&q, PET_FRIGHT);
     CHECK(pet_mood(&q, 0) == PIP_AFRAID, "a fright -> afraid for a while");
     CHECK(pet_event(&q, PET_FLOOD) == PIP_DISMAYED && pet_mood(&q, 0) == PIP_DISMAYED, "notification flood -> dismayed");

@@ -22,6 +22,7 @@ enum {
     VOICE_ALARM,   /* the timer's little song */
     VOICE_HMPH,    /* doesn't like you */
     VOICE_TICK,    /* a detent click: the menu wheel passing a row */
+    VOICE_SNEEZE,  /* "a... a-a... CHOO!" and a sniff, timed to the face */
     VOICE_COUNT
 };
 
