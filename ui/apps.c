@@ -757,7 +757,7 @@ static void care_open(lv_obj_t *scr)
     }
     /* Apple tints each need with a system colour; the other themes use one ink */
     static const uint32_t apple[5] = {0xFF9230, 0x30D158, 0xFF375F, 0x3CD3FE, 0x0091FF};
-    lv_obj_t *title = th_text(scr, th->body, th == &themes[TH_APPLE] ? 0x30D158 : th->text, "Пип");
+    lv_obj_t *title = th_text(scr, th->body, th == &themes[TH_APPLE] ? 0x30D158 : th->text, "Тавуни");
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 40);
     for (int i = 0; i < 5; i++) {
         int y = 96 + i * 40;
@@ -2335,7 +2335,7 @@ static void dc_open(lv_obj_t *scr)
 
 const app_t apps[] = {
     {.id = "clock", .name = "Часы", .icon = ICON_CLOCK, .color = 0x0091FF, .open = clock_open, .close = clock_close},
-    {.id = "care", .name = "Пип", .icon = ICON_PIP, .color = 0x00DAC3, .open = care_open, .close = care_close, .side = true},
+    {.id = "care", .name = "Тавуни", .icon = ICON_PIP, .color = 0x00DAC3, .open = care_open, .close = care_close, .side = true},
     {.id = "qr", .name = "Quick QR", .icon = ICON_QR, .color = 0x48484A, .open = qr_open, .close = qr_close, .awake = true},
     {.id = "noise", .name = "Шумомер", .icon = ICON_NOISE, .color = 0x34C759, .open = nz_open, .close = nz_close, .awake = true},
     {.id = "badge", .name = "Бейдж", .icon = ICON_BADGE, .color = 0x6D7CFF, .open = badge_open, .button = badge_button, .awake = true},

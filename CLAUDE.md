@@ -6,6 +6,7 @@ KeyPet: firmware for a Waveshare ESP32-S3-Touch-AMOLED-1.75C keychain (466×466 
 CST9217 touch, QMI8658 accelerometer, AXP2101 power, ES8311 speaker, ES7210 mics, 8 MB PSRAM, 32 MB flash).
 The character is **Pip** (a flat cartoon face: white dome eyes with black pupils, pink cheeks and a nose, little signs around it; moods driven by a tamagotchi model), plus a menu of apps and an iPhone link
 over BLE. The owner speaks Russian: UI text, commit messages and replies are in Russian.
+To users the pet is **Тавуни** (screen and panel) / "Tavuni" (Bluetooth); code, file and repository names keep Pip.
 
 ## Three targets, one UI
 
@@ -94,7 +95,7 @@ text live, it costs ~45 ms a frame on the board.
 The chosen theme persists in NVS (main.c `theme_load/theme_keep`).
 
 **iPhone** (`ui/phone.c` UI model ↔ `firmware/main/ble.c`, `sim/fakephone.c` in the sim): NimBLE peripheral
-advertising as a HID keyboard "Pip"; ANCS notifications/calls, AMS music, CTS time, HID volume-up = camera shutter.
+advertising as a HID keyboard "Tavuni"; ANCS notifications/calls, AMS music, CTS time, HID volume-up = camera shutter.
 Three connections: the phone, the debug page (whoever writes the debug service within 4 s is the page) and a computer
 (it bonds without ANCS/AMS; known computers' addresses are kept in NVS). The computer gets a second HID service,
 appended last so the iPhone's cached handles stay valid: mouse + keyboard + media keys, but its report map holds the

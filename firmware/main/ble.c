@@ -986,7 +986,7 @@ static void on_sync(void)
     ble_hs_id_infer_auto(0, &b.own_addr);
     gatt_layout_check();
     advertise();
-    ESP_LOGI(TAG, "advertising as Pip");
+    ESP_LOGI(TAG, "advertising as Tavuni");
 }
 
 static void host_task(void *arg)
@@ -1020,7 +1020,7 @@ void ble_start(void)
     ble_hs_cfg.sm_their_key_dist = BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID;
     ble_svc_gap_init();
     ble_svc_gatt_init();
-    ble_svc_gap_device_name_set("Pip");
+    ble_svc_gap_device_name_set("Tavuni");
     ble_svc_gap_device_appearance_set(0x03C1); /* keyboard */
     if (ble_gatts_count_cfg(services) || ble_gatts_add_svcs(services)) ESP_LOGE(TAG, "HID services did not register");
     ble_store_config_init(); /* bonds in NVS: pair once */
